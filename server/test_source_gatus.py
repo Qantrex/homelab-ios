@@ -101,12 +101,13 @@ class GatusSource(unittest.TestCase):
         self.assertEqual([(i["title"], i["value"]) for i in card["items"]],
                          [("router", "up"), ("12", "no data"), ("dns", "down"), ("cert-only", "down")])
 
-    def test_not_a_list_is_empty(self):
+    def test_not_a_list_is_one_warning(self):
         with FakeUpstream({"routes": {"GET /api/v1/endpoints/statuses": {"json": {"error": "nope"}}}}) as up:
             spec = sources.parse([{"name": "Gatus", "type": "gatus", "url": up.url}], {})[0]
             runner = sources.Runner([spec])
             runner.run_one(spec)
-        self.assertEqual(runner.merged(), {"problems": [], "hosts": [], "cards": [], "services": []})
+        self.assertEqual(problems(runner.merged()), [("Gatus:source", "warning", "Gatus: answer has no endpoint list")])
+        self.assertEqual(runner.merged()["cards"], [])
 
     def test_config_checks(self):
         bad = [({}, "url is required"),

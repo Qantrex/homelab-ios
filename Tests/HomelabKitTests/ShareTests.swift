@@ -12,6 +12,9 @@ import Testing
         #expect(ShareRouter.firstURL(in: "https://en.wikipedia.org/wiki/Foo_(bar)")?.absoluteString == "https://en.wikipedia.org/wiki/Foo_(bar)")
         #expect(ShareRouter.firstURL(in: "(https://en.wikipedia.org/wiki/Foo_(bar))")?.absoluteString == "https://en.wikipedia.org/wiki/Foo_(bar)")
         #expect(ShareRouter.firstURL(in: "HTTPS://Example.org/p")?.host?.lowercased() == "example.org")
+        // A link can carry another one: the outer one is what was shared.
+        #expect(ShareRouter.firstURL(in: "http://web.example.org/2020/https://example.com/a")?.absoluteString
+            == "http://web.example.org/2020/https://example.com/a")
         #expect(ShareRouter.firstURL(in: "ftp://x.org mailto:a@b.c no link") == nil)
         #expect(ShareRouter.firstURL(in: "https:// ") == nil)
     }

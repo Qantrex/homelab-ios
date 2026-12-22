@@ -30,7 +30,7 @@ The error texts (`errors`) are not shown: they hold the endpoint's URL.
 
 import base64
 
-from . import as_dict, as_list, as_text
+from . import as_dict, as_list, as_text, need_list
 
 RESULTS = 3
 SOFT = {"[RESPONSE_TIME]": "slow", "[CERTIFICATE_EXPIRATION]": "certificate expires soon",
@@ -77,7 +77,7 @@ def collect(cfg, fetch):
     slow_ms = _number(cfg.get("slow_ms")) or 0
     problems, items, seen = [], [], set()
     counts = {"up": 0, "all": 0}
-    for ep in as_list(data):
+    for ep in need_list([] if data is None else data, "endpoint list"):   # null: Gatus without endpoints
         ep = as_dict(ep)
         name, group = as_text(ep.get("name")).strip(), as_text(ep.get("group")).strip()
         key = as_text(ep.get("key")).strip() or ("%s_%s" % (group, name) if name else "")

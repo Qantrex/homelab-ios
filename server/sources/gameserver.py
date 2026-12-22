@@ -418,7 +418,7 @@ def _row(s, out):
         parts.append(label)
     names = info.get("names") or []
     if names:
-        extra = (info["online"] or 0) - SHOWN_PLAYERS
+        extra = (info["online"] or 0) - len(names[:SHOWN_PLAYERS])   # a server may send fewer names than players
         parts.append(", ".join(names[:SHOWN_PLAYERS]) + (" +%d" % extra if extra > 0 else ""))
     if motd and state != "Running":
         parts.append(motd)
@@ -441,12 +441,15 @@ def collect(cfg, fetch):
     end = time.monotonic() + timeout + 1   # DNS is not bounded by the socket deadline: a stuck lookup is left behind
     for t in threads:
         t.join(max(end - time.monotonic(), 0))
-    items, problems, up = [], [], 0
+    items, problems, up, ids = [], [], 0, set()
     for s, o in zip(servers, [dict(o) for o in outs]):   # one snapshot: a late thread cannot split row and count
         item, problem = _row(s, o)
         up += 1 if "info" in o else 0
         items.append(item)
         if problem:
+            if problem["id"] in ids:   # "mc 1" and "mc-1": the bridge would drop the second one
+                problem["id"] += "-%d" % len(items)
+            ids.add(problem["id"])
             problems.append(problem)
     card = {"id": "gameservers", "title": cfg["name"], "subtitle": "%d of %d up" % (up, len(items)),
             "icon": "gamecontroller", "style": "list", "place": "lab", "items": items}

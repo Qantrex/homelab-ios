@@ -130,7 +130,7 @@ import Testing
         for fixture in Self.stateFixtures {
             let a = (current[fixture] as? NSDictionary) ?? [:]
             let b = (old[fixture] as? NSDictionary) ?? [:]
-            #expect(a.isEqual(b), "owner view changed for \(fixture): see Tests/Goldens/owner-observed.json")
+            #expect(a.isEqual(b), "owner view changed for \(fixture): see Tests/Goldens/owner-observed.json (written in UTC: run with TZ=UTC, this is \(TimeZone.current.identifier))")
         }
     }
 

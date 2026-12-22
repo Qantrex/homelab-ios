@@ -112,6 +112,33 @@ import Testing
         #expect(t.outgoing.isEmpty)
     }
 
+    /// `cursor` sits before a reply that is still being written, so it can't be the base of the guessed id.
+    @Test func confirmWithoutIDDuringAReplyWaitsForItsOwnMessage() {
+        var t = ChatTimeline()
+        var partial = m(8, .agent, "wri")
+        partial.partial = true
+        t.merge(MessagePage(messages: [m(7), partial], busy: ["chat"]))
+        let local = t.begin("hi")
+        t.confirm(local, serverID: nil)
+        t.merge(MessagePage(messages: [m(8, .agent, "written")], busy: ["chat"]))
+        #expect(t.outgoing.count == 1)
+        t.merge(MessagePage(messages: [m(9, .me, "hi")]))
+        #expect(t.outgoing.isEmpty)
+        #expect(t.messages.map(\.id) == [7, 8, 9])
+    }
+
+    /// The guessed id can belong to an agent message that came in first.
+    @Test func confirmWithoutIDIsNotSettledByAnAgentMessage() {
+        var t = ChatTimeline()
+        t.merge(MessagePage(messages: [m(1)]))
+        let local = t.begin("hi")
+        t.confirm(local, serverID: nil)
+        t.merge(MessagePage(messages: [m(2, .agent, "job done")]))
+        #expect(t.outgoing.count == 1)
+        t.merge(MessagePage(messages: [m(3, .me, "hi")]))
+        #expect(t.outgoing.isEmpty)
+    }
+
     @Test func failedSendStaysUntilDiscarded() {
         var t = ChatTimeline()
         let local = t.begin("hi")

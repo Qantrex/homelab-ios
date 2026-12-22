@@ -121,6 +121,14 @@ def as_dict(value):
     return value if isinstance(value, dict) else {}
 
 
+def need_list(value, what):
+    """The upstream's list. An answer of another shape (an error object, another version) is a failed run, not an
+    empty and healthy one."""
+    if not isinstance(value, list):
+        raise SourceError("answer has no %s" % what)
+    return value
+
+
 def as_text(value, default=""):
     """A string for display: str as it is, numbers as text, anything else the default."""
     if isinstance(value, str):
@@ -579,6 +587,8 @@ class Fetch:
                 raw = resp.read(self.limit + 1)
             except (http.client.HTTPException, OSError, ValueError) as exc:
                 raise SourceError(short_error(exc))
+            if length and length.isdigit() and len(raw) < int(length) and method != "HEAD":
+                raise SourceError("answer cut short")   # read(n) returns what came, without an error
             if len(raw) > self.limit:
                 raise SourceError("answer larger than %d MB" % (self.limit // (1024 * 1024)))
             reply = Reply(status, {k.lower(): v for k, v in resp.headers.items()}, raw)

@@ -33,7 +33,7 @@ What it gives:
 
 import re
 
-from . import SourceError, as_dict, as_list, as_text
+from . import SourceError, as_dict, as_list, as_text, need_list
 
 SLUG_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")   # Kuma's own slug rule
 DOWN, UP, PENDING, MAINTENANCE = 0, 1, 2, 3
@@ -71,7 +71,9 @@ def collect(cfg, fetch):
         raise SourceError(str(page.status))
     page = as_dict(page.json())
     beats = as_dict(fetch.json("/api/status-page/heartbeat/%s" % slug))
-    heartbeats = as_dict(beats.get("heartbeatList"))
+    if not isinstance(beats.get("heartbeatList"), dict):
+        raise SourceError("answer has no heartbeats")
+    heartbeats = beats["heartbeatList"]
     uptimes = as_dict(beats.get("uptimeList"))
     slow_ms = _number(cfg.get("slow_ms")) or 0
     cert_days = _number(cfg.get("cert_days"))
@@ -79,7 +81,7 @@ def collect(cfg, fetch):
 
     problems, items, services, seen = [], [], [], set()
     counts = {"up": 0, "all": 0}
-    for group in as_list(page.get("publicGroupList")):
+    for group in need_list(page.get("publicGroupList"), "monitor list"):
         group = as_dict(group)
         group_name = as_text(group.get("name"))
         for mon in as_list(group.get("monitorList")):

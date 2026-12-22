@@ -110,7 +110,9 @@ public enum ShareRouter {
     public static func firstURL(in text: String) -> URL? {
         for token in text.split(whereSeparator: { $0.isWhitespace || $0 == "<" || $0 == ">" || $0 == "\"" }) {
             let lower = token.lowercased()
-            guard let r = lower.range(of: "https://") ?? lower.range(of: "http://") else { continue }
+            // The first of the two: a link can carry another one ("http://web.archive.org/web/2020/https://...").
+            guard let r = ["https://", "http://"].compactMap({ lower.range(of: $0) })
+                .min(by: { $0.lowerBound < $1.lowerBound }) else { continue }
             let start = token.index(token.startIndex, offsetBy: lower.distance(from: lower.startIndex, to: r.lowerBound))
             var s = String(token[start...])
             // Trailing punctuation isn't part of the link; a closing bracket only when it has no partner in the link

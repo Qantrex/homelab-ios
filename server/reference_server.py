@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -266,6 +267,24 @@ def _strip_comments(obj):
     return obj
 
 
+def _seconds(obj, key, default, where=""):
+    """The number under `key`, or a ConfigError that names it."""
+    value = obj.get(key, default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise ConfigError("%s%s must be a number, got %r" % (where, key, value))
+
+
+def _folder(value, key):
+    """A folder from the config; `~` is the home folder, as in state_dir."""
+    if not value:
+        return None
+    if not isinstance(value, str):
+        raise ConfigError("%s must be a folder" % key)
+    return os.path.expanduser(value)
+
+
 def _argv(value, key):
     if value is None:
         return None
@@ -311,14 +330,16 @@ class Config:
         if not self.tokens and not self.identity_header:
             raise ConfigError("no auth configured: set tokens (or HOMELAB_TOKENS) and/or trust_identity_header")
 
-        self.interval = float(raw.get("interval", 60))
+        self.interval = _seconds(raw, "interval", 60)
         if self.interval < 1:
             raise ConfigError("interval must be at least 1 second")
 
         th = raw.get("thresholds") or {}
-        self.disk_warning = float(th.get("disk_warning", 90))
-        self.disk_problem = float(th.get("disk_problem", 95))
-        self.temp_warning = float(th.get("temp_warning", 80))
+        if not isinstance(th, dict):
+            raise ConfigError("thresholds must be an object")
+        self.disk_warning = _seconds(th, "disk_warning", 90, "thresholds.")
+        self.disk_problem = _seconds(th, "disk_problem", 95, "thresholds.")
+        self.temp_warning = _seconds(th, "temp_warning", 80, "thresholds.")
 
         me = raw.get("this_host") or {}
         if not isinstance(me, dict):
@@ -334,7 +355,7 @@ class Config:
             "disks": disks,
             "docker": bool(me.get("docker", False)),
             "updates": bool(me.get("updates", False)),
-            "updates_interval": float(me.get("updates_interval", 6 * 3600)),
+            "updates_interval": _seconds(me, "updates_interval", 6 * 3600, "this_host."),
         }
 
         self.hosts = []
@@ -351,7 +372,7 @@ class Config:
             self.hosts.append({
                 "id": h["id"], "name": h.get("name"), "kind": h.get("kind"), "url": h.get("url"),
                 "check": h["check"], "sleeps": bool(h.get("sleeps", False)),
-                "timeout": float(h.get("timeout", 5)), "insecure": bool(h.get("insecure", False)),
+                "timeout": _seconds(h, "timeout", 5, "host %r: " % h["id"]), "insecure": bool(h.get("insecure", False)),
             })
 
         self.checks = []
@@ -372,27 +393,27 @@ class Config:
                 raise ConfigError("check %r: severity must be problem or warning" % c["name"])
             self.checks.append({
                 "name": c["name"], "url": c["url"], "host": c.get("host"), "expect": expect, "severity": sev,
-                "timeout": float(c.get("timeout", 5)), "insecure": bool(c.get("insecure", False)),
+                "timeout": _seconds(c, "timeout", 5, "check %r: " % c["name"]), "insecure": bool(c.get("insecure", False)),
             })
 
-        self.cards_dir = raw.get("cards_dir") or None
+        self.cards_dir = _folder(raw.get("cards_dir"), "cards_dir")
         self.services = []
         for s in raw.get("services") or []:
             if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not isinstance(s.get("url"), str):
                 raise ConfigError("every service needs name and url")
             self.services.append({k: v for k, v in s.items() if k in ("name", "url", "group", "icon", "description")})
 
-        self.pending_dir = raw.get("pending_dir") or None
+        self.pending_dir = _folder(raw.get("pending_dir"), "pending_dir")
         actions = raw.get("actions") or {}
         if not isinstance(actions, dict):
             raise ConfigError("actions must be an object: name -> argv list")
         self.actions = {name: _argv(cmd, "actions.%s" % name) for name, cmd in actions.items()}
         if self.actions and not self.pending_dir:
             raise ConfigError("actions need pending_dir")
-        self.action_timeout = float(raw.get("action_timeout", 110))
+        self.action_timeout = _seconds(raw, "action_timeout", 110)
 
         self.chat_command = _argv(raw.get("chat_command"), "chat_command")
-        self.chat_timeout = float(raw.get("chat_timeout", 120))
+        self.chat_timeout = _seconds(raw, "chat_timeout", 120)
         self.state_dir = os.path.expanduser(raw.get("state_dir") or "~/.local/state/homelab-companion")
 
         self.button_secret = env.get("HOMELAB_BUTTON_SECRET", "").encode() or secrets.token_bytes(32)
@@ -707,6 +728,8 @@ class Collector:
                                  text=True, timeout=60, env=child_env({"LANG": "C"}))
         except (OSError, subprocess.TimeoutExpired):
             return value
+        if res.returncode != 0:   # broken package lists: unknown, not "no updates"
+            return value
         count = sum(1 for line in res.stdout.splitlines() if "/" in line and "[upgradable" in line)
         self.updates_cache = (time.time(), count)
         return count
@@ -811,7 +834,8 @@ class Actions:
 
     def _runnable(self, data):
         arg = data.get("arg") or ""
-        return data.get("action") in self.commands and isinstance(arg, str) and (arg == "" or ARG_RE.fullmatch(arg))
+        name = data.get("action")
+        return isinstance(name, str) and name in self.commands and isinstance(arg, str) and (arg == "" or ARG_RE.fullmatch(arg))
 
     def pending(self):
         out = []
@@ -965,7 +989,7 @@ class Chat:
 
     def _load(self):
         try:
-            with open(self.path, "r", encoding="utf-8") as fh:
+            with open(self.path, "r", encoding="utf-8", errors="replace") as fh:   # a damaged line is skipped
                 for line in fh:
                     self.lines_on_disk += 1
                     try:
@@ -987,14 +1011,14 @@ class Chat:
         if self.lines_on_disk >= 2 * KEEP_MESSAGES:
             tmp = self.path + ".tmp"
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as fh:
                 for m in self.messages:
                     fh.write(json.dumps(m, ensure_ascii=False) + "\n")
             os.replace(tmp, self.path)
             self.lines_on_disk = len(self.messages)
         else:
             fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-            with os.fdopen(fd, "a", encoding="utf-8") as fh:
+            with os.fdopen(fd, "a", encoding="utf-8", errors="replace") as fh:
                 fh.write(json.dumps(msg, ensure_ascii=False) + "\n")
             self.lines_on_disk += 1
 
@@ -1056,7 +1080,7 @@ class Chat:
 
         def feed():
             try:
-                proc.stdin.write(text.encode("utf-8"))
+                proc.stdin.write(text.encode("utf-8", "replace"))
                 proc.stdin.close()
             except OSError:
                 pass
@@ -1586,6 +1610,25 @@ class FixtureApp:
 
 # --------------------------------------------------------------------------------------------- http
 
+def _finite(obj):
+    """`obj` with null for NaN and the infinities, which JSON has no form for."""
+    if isinstance(obj, dict):
+        return {k: _finite(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_finite(v) for v in obj]
+    return None if isinstance(obj, float) and not math.isfinite(obj) else obj
+
+
+def to_json(obj):
+    """An answer's bytes. One odd value in a card or a message (NaN, half an emoji) must not cost the whole answer:
+    the app refuses NaN, and half a surrogate pair can't be written as UTF-8 (it becomes "?")."""
+    try:
+        text = json.dumps(obj, ensure_ascii=False, allow_nan=False)
+    except ValueError:
+        text = json.dumps(_finite(obj), ensure_ascii=False)
+    return text.encode("utf-8", "replace")
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 30   # a slow or silent client can't hold a thread forever
     server_version = SERVER_NAME
@@ -1605,12 +1648,14 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(obj, Binary):
             data, ctype = obj.data, obj.ctype
         else:
-            data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            data = to_json(obj)
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
 
@@ -1635,12 +1680,27 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             log("error handling %s:\n%s" % (method, traceback.format_exc()))
             code, obj = 500, {"error": "internal error"}
-        if code >= 400 and method in ("POST", "PUT") and not getattr(self, "_body_read", True):
-            self.close_connection = True  # unread body: don't reuse the connection
+        if not self._body_read:
+            self.close_connection = True  # unread body: it would be read as the next request
         self._send(code, obj)
+        if not self._body_read:
+            self._drain()
+
+    def _drain(self):
+        """Takes a small unread body off the connection after the answer: closing with it unread resets the
+        connection, and the client may lose the answer (a 401 would look like a dead server)."""
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+            if 0 < length <= MAX_BODY:
+                self.connection.settimeout(1)
+                self.rfile.read(length)
+        except (ValueError, OSError):
+            pass
 
     def _route(self, app, method):
-        self._body_read = True
+        # False as long as a body may wait on the connection, also for refusals and for a GET or DELETE with one.
+        self._body_read = not self.headers.get("Transfer-Encoding") \
+            and (self.headers.get("Content-Length") or "0").strip() == "0"
         url = urllib.parse.urlsplit(self.path)
         query = urllib.parse.parse_qs(url.query)
         path = url.path
@@ -1680,6 +1740,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 length = int(self.headers.get("Content-Length") or "0")
             except ValueError:
+                return 400, {"error": "bad Content-Length"}
+            if length < 0:
                 return 400, {"error": "bad Content-Length"}
             if length > MAX_BODY:
                 return 413, {"error": "body larger than %d bytes" % MAX_BODY}

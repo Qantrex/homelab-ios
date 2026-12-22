@@ -110,7 +110,7 @@ public struct ChatTimeline: Sendable, Equatable {
         // A sent message is confirmed once the server lists its id, or a later "me" message with the same text.
         outgoing.removeAll { o in
             switch o.state {
-            case .sent(let id): byID[id] != nil
+            case .sent(let id): byID[id]?.from == .me   // a guessed id (see `confirm`) can be an agent message's
                 || messages.contains { $0.from == .me && $0.text == o.text && $0.id >= id }
             default: false
             }
@@ -129,8 +129,9 @@ public struct ChatTimeline: Sendable, Equatable {
         if let serverID, messages.contains(where: { $0.id == serverID }) {
             outgoing.remove(at: i)
         } else {
-            // Without an id, wait for a message after the current newest one (not the newest itself).
-            outgoing[i].state = .sent(serverID ?? (cursor + 1))
+            // Without an id, wait for a message after the current newest one (not the newest itself). Not `cursor`:
+            // it stays before a reply that is still being written.
+            outgoing[i].state = .sent(serverID ?? (max(messages.last?.id ?? 0, clearedThrough) + 1))
         }
     }
 
