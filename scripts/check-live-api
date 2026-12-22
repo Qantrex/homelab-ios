@@ -720,8 +720,8 @@ def check_images(answers, base):
 SECRET_RES = [
     (re.compile(r"(?<![0-9A-Za-z])(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{32,}(?![0-9A-Za-z])"), "a long hex token"),
     (re.compile(r"\b(?:ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{20,}"), "a GitHub token"),
-    # 20 characters with a capital and a digit, or one run of 20 with a digit; "sk-hynix-16-gb-ddr4" in a link is a product.
-    (re.compile(r"\bsk-(?:(?=[\w-]*[A-Z])(?=[\w-]*\d)[\w-]{20,}|(?=[a-z]*\d)[a-z0-9]{20,})"), "an API key (sk-)"),
+    # Every key has a digit; "sk-hynix-16-gb-ddr4" in a shop's link is a product.
+    (re.compile(r"\bsk-(?!hynix)(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}"), "an API key (sk-)"),
     (re.compile(r"\btskey-[A-Za-z0-9-]{10,}"), "a Tailscale key"),
     (re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "an AWS key"),

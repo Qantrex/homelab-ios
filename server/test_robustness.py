@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -114,7 +115,8 @@ class LiveCheckSecrets(ServerFiles, unittest.TestCase):
 
     def test_a_product_name_is_no_key(self):
         links = {"shop": "sk-hynix-16-gb-ddr4-sodimm-3200", "long": "sk-computerzubehoerpaket-gebraucht",
-                 "ant": "sk-ant-api03-" + "aB3_x-" * 12, "plain": "sk-" + "0z1y2x3w" * 4, "proj": "sk-proj-Ab1" + "Zz9y" * 8}
+                 "ant": "sk-ant-api03-" + "aB3_x-" * 12, "plain": "sk-" + "0z1y2x3w" * 4, "proj": "sk-proj-Ab1" + "Zz9y" * 8,
+                 "lower": "sk-lf-0z1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f"}
         for name, value in links.items():
             self.write("cards/%s.json" % name, json.dumps({"id": name, "title": name, "text": "x/" + value}).encode())
         res = subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "check-live-api"), "-v",
@@ -123,7 +125,7 @@ class LiveCheckSecrets(ServerFiles, unittest.TestCase):
         state = json.loads(rs.to_json({"cards": rs.load_cards(os.path.join(self.dir, "cards"))}))
         flagged = {state["cards"][int(line.split("cards[")[1].split("]")[0])]["id"]
                    for line in res.stdout.splitlines() if "looks like an API key (sk-)" in line}
-        self.assertEqual(flagged, {"ant", "plain", "proj"}, res.stdout[-1500:] + res.stderr[-500:])
+        self.assertEqual(flagged, {"ant", "plain", "proj", "lower"}, res.stdout[-1500:] + res.stderr[-500:])
 
 
 class RefusedBodies(ServerFiles, unittest.TestCase):
@@ -181,7 +183,11 @@ class Updates(unittest.TestCase):
             run.return_value = subprocess.CompletedProcess([], 100, "", "E: broken lists")
             self.assertIsNone(c._upgradable())
             run.return_value = subprocess.CompletedProcess([], 0, "Listing...\na/stable 2 amd64 [upgradable from: 1]\n", "")
-            self.assertEqual(c._upgradable(), 1)
+            self.assertIsNone(c._upgradable())
+            self.assertEqual(run.call_count, 1)             # not again on every round
+            now = time.time()
+            with mock.patch.object(rs.time, "time", return_value=now + 700):
+                self.assertEqual(c._upgradable(), 1)
 
 
 class FakeFetch:

@@ -127,6 +127,28 @@ import Testing
         #expect(t.messages.map(\.id) == [7, 8, 9])
     }
 
+    /// A poll can list the message before the answer to the send arrives.
+    @Test func confirmWithoutIDAfterThePollListedIt() {
+        var t = ChatTimeline()
+        t.merge(MessagePage(messages: [m(7), m(8, .me, "hi")]))
+        let local = t.begin("hi")
+        t.merge(MessagePage(messages: [m(9, .me, "hi")]))
+        t.confirm(local, serverID: nil)
+        #expect(t.outgoing.isEmpty)
+        let again = t.begin("hi")   // the same text from before the send doesn't count
+        t.confirm(again, serverID: nil)
+        #expect(t.outgoing.count == 1)
+    }
+
+    /// An id the server named is enough, whatever it calls the sender.
+    @Test func confirmWithIDFromAServerWithItsOwnSenderNames() {
+        var t = ChatTimeline()
+        let local = t.begin("hi")
+        t.confirm(local, serverID: 5)
+        t.merge(MessagePage(messages: [m(5, .agent, "hi")]))
+        #expect(t.outgoing.isEmpty)
+    }
+
     /// The guessed id can belong to an agent message that came in first.
     @Test func confirmWithoutIDIsNotSettledByAnAgentMessage() {
         var t = ChatTimeline()

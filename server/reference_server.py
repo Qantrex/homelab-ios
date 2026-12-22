@@ -718,8 +718,8 @@ class Collector:
         host["containers"] = {"up": up, "total": total}
 
     def _upgradable(self):
-        stamp, value = self.updates_cache
-        if value is not None and time.time() - stamp < self.cfg.this_host["updates_interval"]:
+        stamp, value = self.updates_cache   # good until, count
+        if time.time() < stamp:
             return value
         if not shutil.which("apt"):
             return None
@@ -727,11 +727,13 @@ class Collector:
             res = subprocess.run(["apt", "list", "--upgradable"], stdin=subprocess.DEVNULL, capture_output=True,
                                  text=True, timeout=60, env=child_env({"LANG": "C"}))
         except (OSError, subprocess.TimeoutExpired):
-            return value
-        if res.returncode != 0:   # broken package lists: unknown, not "no updates"
-            return value
+            res = None
+        every = self.cfg.this_host["updates_interval"]
+        if res is None or res.returncode != 0:   # broken package lists: unknown, not "no updates"
+            self.updates_cache = (time.time() + min(every, 600), None)
+            return None
         count = sum(1 for line in res.stdout.splitlines() if "/" in line and "[upgradable" in line)
-        self.updates_cache = (time.time(), count)
+        self.updates_cache = (time.time() + every, count)
         return count
 
 

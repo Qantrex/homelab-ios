@@ -25,6 +25,10 @@ public struct ChatTimeline: Sendable, Equatable {
     /// When a partial message's text last changed (phone time).
     private var changed: [Int64: Date] = [:]
 
+    /// The newest message when each send began, and the sends whose server id is only a guess (`confirm` without one).
+    private var begunAfter: [UUID: Int64] = [:]
+    private var guessed: Set<UUID> = []
+
     public static let keep = 500
 
     /// "Clear" in the chat hides the messages up to this id on this phone (`clear`). The server keeps them: no
@@ -108,9 +112,9 @@ public struct ChatTimeline: Sendable, Equatable {
         changed = changed.filter { kept.contains($0.key) && byID[$0.key]?.partial == true }
         busy = page.busy
         // A sent message is confirmed once the server lists its id, or a later "me" message with the same text.
-        outgoing.removeAll { o in
+        outgoing.removeAll { [guessed] o in
             switch o.state {
-            case .sent(let id): byID[id]?.from == .me   // a guessed id (see `confirm`) can be an agent message's
+            case .sent(let id): byID[id] != nil && !guessed.contains(o.id)   // a guess can be an agent message's id
                 || messages.contains { $0.from == .me && $0.text == o.text && $0.id >= id }
             default: false
             }
@@ -121,14 +125,22 @@ public struct ChatTimeline: Sendable, Equatable {
     public mutating func begin(_ text: String, now: Date = Date()) -> UUID {
         let o = Outgoing(id: UUID(), text: text, created: now, state: .sending)
         outgoing.append(o)
+        begunAfter[o.id] = max(messages.last?.id ?? 0, clearedThrough)
         return o.id
     }
 
     public mutating func confirm(_ local: UUID, serverID: Int64?) {
         guard let i = outgoing.firstIndex(where: { $0.id == local }) else { return }
-        if let serverID, messages.contains(where: { $0.id == serverID }) {
+        let text = outgoing[i].text, before = begunAfter.removeValue(forKey: local) ?? 0
+        let listed = messages.contains { m in
+            if let serverID { return m.id == serverID }
+            // Without an id: a poll may have listed it already (`before` 0: nothing was loaded, so it can't tell).
+            return before > 0 && m.id > before && m.from == .me && m.text == text
+        }
+        if listed {
             outgoing.remove(at: i)
         } else {
+            if serverID == nil { guessed.insert(local) }
             // Without an id, wait for a message after the current newest one (not the newest itself). Not `cursor`:
             // it stays before a reply that is still being written.
             outgoing[i].state = .sent(serverID ?? (max(messages.last?.id ?? 0, clearedThrough) + 1))
