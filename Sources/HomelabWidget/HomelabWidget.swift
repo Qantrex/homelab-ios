@@ -30,7 +30,8 @@ struct Entry: TimelineEntry {
     var redacted = false
 
     var state: HomelabState? { snapshot?.state }
-    // Old data keeps its status (dimmed, with its age) instead of turning grey: the background refresh is rare.
+    // Old data keeps its status and says its age: the background refresh is rare. Only the lock-screen circle, which
+    // has no room for an age, turns to a question mark (the owner's choice, 2026-12-26).
     var stale: Bool { snapshot?.isStaleForWidget(now: date) ?? true }
     var mood: TodayMood {
         snapshot == nil ? TodayMood(level: .unknown, headline: noData(String(localized: "Open the app.")), detail: nil)
@@ -189,15 +190,16 @@ struct StatusView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
+            let shown = WidgetPolicy.circleStatus(status, stale: entry.stale)
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Image(systemName: status.symbol).font(.title3).widgetAccentable()
+                    Image(systemName: shown.symbol).font(.title3).widgetAccentable()
                     if entry.pending > 0 { Text("\(entry.pending)").font(Typo.data(.caption2, weight: .bold)) }
                 }
             }
             .widgetURL(URL(string: entry.pending > 0 ? "homelab://actions" : "homelab://today"))
-            .accessibilityLabel(Text("Homelab \(status.title), \(entry.pending) waiting"))
+            .accessibilityLabel(Text("Homelab \(shown.title), \(entry.pending) waiting"))
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.mood.headline).font(.headline.weight(.heavy)).lineLimit(1)

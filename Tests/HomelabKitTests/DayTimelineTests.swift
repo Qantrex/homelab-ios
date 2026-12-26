@@ -334,6 +334,13 @@ import Testing
         #expect(WidgetPolicy.inlineStatus(headline: "All good", pending: 2, age: "3 h ago", stale: true) == "All good · 2 waiting · 3 h ago")
     }
 
+    @Test func theLockScreenCircleIsAQuestionMarkForOldData() {
+        for status in OverallStatus.allCases {
+            #expect(WidgetPolicy.circleStatus(status, stale: false) == status)
+            #expect(WidgetPolicy.circleStatus(status, stale: true) == .unknown)
+        }
+    }
+
     @Test func aDayFromYesterdayIsNotCalledToday() {
         var card = Card(id: "today", title: "Today", style: .metrics, text: nil, items: [Card.Item(title: "Leave", value: "06:20")])
         card.date = "2026-11-07"

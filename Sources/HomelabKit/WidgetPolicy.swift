@@ -26,6 +26,11 @@ public enum WidgetPolicy {
         return new.fetched > current.fetched
     }
 
+    /// The status the lock-screen circle draws: it has no room for an age, so old data is a question mark.
+    public static func circleStatus(_ status: OverallStatus, stale: Bool) -> OverallStatus {
+        stale ? .unknown : status
+    }
+
     /// The one line above the lock-screen clock: "All good", "All good · 3 h ago" when the data is old.
     public static func inlineStatus(headline: String, pending: Int, age: String, stale: Bool) -> String {
         [headline, pending > 0 ? "\(pending) waiting" : "", stale ? age : ""].filter { !$0.isEmpty }.joined(separator: " · ")

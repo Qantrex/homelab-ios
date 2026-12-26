@@ -16,7 +16,7 @@ Highlights:
   reply the server gave up no longer says "writing…" for ever; the live conversation no longer reads the whole history
   aloud when the chat had not loaded; Clear during a reply keeps later messages hidden; editing a failed message keeps
   what you had typed.
-- Fixed, old data: the status line above the lock-screen clock says the age of data over 2 h old; the Day widget says
+- Fixed, old data: the status line above the lock-screen clock says the age of data over 2 h old, and the lock-screen circle shows a question mark for it; the Day widget says
   "From yesterday"; a disruption goes when its trains have left; one failed read of a source no longer announces its
   problems a second time.
 - Fixed, sharing photos: a photo that can't be read stops the upload with a reason; it used to be left out of the PDF.
