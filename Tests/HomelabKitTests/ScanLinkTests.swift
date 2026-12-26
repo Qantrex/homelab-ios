@@ -47,4 +47,15 @@ import Testing
         #expect(m.outboxCount == 0)
         #expect(m.outboxDropped.count == 1)
     }
+
+    @Test func resetForgetsTheWaitingShares() async throws {
+        let (m, _, _, _) = makeModel(FakeServer())
+        try m.save(ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity), token: nil)
+        let id = try #require(m.selected).id
+        try m.outbox.add(.url(URL(string: "https://example.org")!, title: nil), id: UUID().uuidString.lowercased(), server: id)
+        m.outboxChanged()
+        #expect(m.outboxCount == 1)
+        m.resetAll()
+        #expect(m.outboxCount == 0)
+    }
 }

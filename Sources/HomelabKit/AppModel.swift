@@ -254,6 +254,10 @@ public final class AppModel {
     /// The values a link gave for `openAction` (`homelab://actions/<name>?arg=…&<field>=…`); used only while its name
     /// is the requested one.
     public private(set) var openActionLink: ActionLink?
+    /// When `openActionLink` came in (`clock`).
+    private var openActionSince: Date?
+    /// How long after its tap a widget's link may still run its action without asking.
+    public nonisolated static let runLinkFresh: TimeInterval = 60
     /// The Scan screen was asked for (`homelab://scan`, the Home-screen quick action). The Actions tab opens it once
     /// the server is known to take documents, and clears it.
     public private(set) var openScan = false
@@ -661,6 +665,7 @@ public final class AppModel {
         restarted = [:]
         openForms = []
         proposalsSending = []
+        outboxChanged()
         firstRun = nil
         showsStartTip = false
         onWidgetDataChange()
@@ -843,6 +848,8 @@ public final class AppModel {
             s.snapshot = snapshot
             s.error = nil
             s.failures = 0
+            // Shown now: the lists below may be slow (10 s each), and an approved action must not look unanswered.
+            guard publish(&s, snapshot, for: server) else { return }
             // Services rarely change: once, then every 10 minutes, and only from servers that offer them.
             if s.features.contains(.services), s.servicesFetched.map({ Date().timeIntervalSince($0) > 600 }) ?? true {
                 if let list = try? await api.services() {
@@ -870,6 +877,11 @@ public final class AppModel {
             }
         }
         s.loading = false
+        _ = publish(&s, snapshot, for: server, save: snapshot == nil)   // the state is saved already
+    }
+
+    /// Stores what a fetch has so far. False (and nothing stored) when the server was removed or edited meanwhile.
+    private func publish(_ s: inout ServerStatus, _ snapshot: Snapshot?, for server: ServerConfig, save: Bool = true) -> Bool {
         // The server may have been removed or edited while we waited: then this answer belongs to nobody.
         // (A queued refresh stays queued: refreshLoop runs it with the current config.)
         guard servers.servers.contains(where: { $0.id == server.id && $0.isSameTarget(as: server) && $0.auth == server.auth }) else {
@@ -879,7 +891,7 @@ public final class AppModel {
                 // Edited while we waited: fetch once more with the new config (refreshLoop reads it).
                 refreshAgain.insert(server.id)
             }
-            return
+            return false
         }
         // A pull to refresh on the Deals screen may have stored a newer list while this poll waited: keep that one.
         if let current = status[server.id], let newer = current.dealsFetched, newer > (s.dealsFetched ?? .distantPast) {
@@ -887,9 +899,12 @@ public final class AppModel {
             s.dealsFetched = newer
         }
         status[server.id] = s
-        if let snapshot { try? storage.write(snapshot, Snapshot.fileName(server.id)) }
-        if server.id == selected?.id { writeWidgetSnapshot() }
+        if save {
+            if let snapshot { try? storage.write(snapshot, Snapshot.fileName(server.id)) }
+            if server.id == selected?.id { writeWidgetSnapshot() }
+        }
         validateTab()
+        return true
     }
 
     /// Presses a proposal's signed button; returns the server's answer, after the list is fresh again. Nil when a
@@ -946,7 +961,8 @@ public final class AppModel {
     /// `run` is true when the link carried `run=1` with the run key stored in `action-usage.json` (only the Actions
     /// widget can read it; a forged link has none or a wrong one) and the action is simple: no input, not
     /// destructive (`ActionForm.needsNoInput`); then the app runs it at once instead of opening the form. Every other
-    /// link opens the form, which asks before anything runs.
+    /// link opens the form, which asks before anything runs; so does a tap that had to wait longer than `runLinkFresh`
+    /// (the server was off): nobody expects the PC to wake up hours after the tap.
     public func takeOpenActionForm() -> (spec: ActionSpec, prefill: ItemAction?, run: Bool)? {
         guard let name = openAction, tab == .actions, !formSheetOpen else { return nil }
         let s = selectedStatus
@@ -956,7 +972,8 @@ public final class AppModel {
             let link = openActionLink?.name == name ? openActionLink : nil
             openAction = nil
             openActionLink = nil
-            let run = link?.run == true && hasRunKey(link) && !spec.destructive && ActionForm(spec).needsNoInput
+            let fresh = openActionSince.map { (0...Self.runLinkFresh).contains(clock().timeIntervalSince($0)) } ?? false
+            let run = link?.run == true && fresh && hasRunKey(link) && !spec.destructive && ActionForm(spec).needsNoInput
             return (spec, link?.prefill(for: spec), run)
         }
         if s.actionsFetched != nil || (s.knownInfo != nil && !s.features.contains(.runActions)) {
@@ -1223,6 +1240,7 @@ public final class AppModel {
            ActionSpec.isValidName(path[0]) {
             openAction = path[0]
             openActionLink = ActionLink(url)
+            openActionSince = clock()
         }
         // homelab://actions/pending/<id>: the Actions tab, with that proposal asked for (the ntfy push of a proposal).
         if t == .actions, tab == .actions || requestedTab == .actions, let id = Self.proposalID(url) { openProposal = id }

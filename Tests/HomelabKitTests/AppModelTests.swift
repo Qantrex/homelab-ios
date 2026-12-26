@@ -20,6 +20,7 @@ final class FakeServer: @unchecked Sendable {
     private let gate = NSCondition()
     private var _open = true
     private var _releaseOn: String?
+    private var _holdPath: String?
 
     var state: String { get { lock.withLock { _state } } set { lock.withLock { _state = newValue } } }
     var infoStatus: Int { get { lock.withLock { _infoStatus } } set { lock.withLock { _infoStatus = newValue } } }
@@ -30,6 +31,8 @@ final class FakeServer: @unchecked Sendable {
     var stateDelay: TimeInterval { get { lock.withLock { _stateDelay } } set { close(); lock.withLock { _stateDelay = newValue } } }
     /// Opens the gate when a request to this path arrives (after it was counted and its answer chosen).
     var releaseOn: String? { get { lock.withLock { _releaseOn } } set { lock.withLock { _releaseOn = newValue } } }
+    /// Requests to this path wait until `release()` (at most 20 s). Setting it closes the gate again.
+    var holdPath: String? { get { lock.withLock { _holdPath } } set { close(); lock.withLock { _holdPath = newValue } } }
     private func close() { gate.lock(); _open = false; gate.unlock() }
     /// Lets every held request, and every later one, through.
     func release() { gate.lock(); _open = true; gate.broadcast(); gate.unlock() }
@@ -65,7 +68,7 @@ final class FakeServer: @unchecked Sendable {
             _calls[path, default: 0] += 1
             _authHeaders.append(r.value(forHTTPHeaderField: "Authorization"))
             _hosts.append(r.url?.host ?? "")
-            return (_delay + (path == "/api/v1/state" ? _stateDelay : 0), _state, _infoStatus, _info, _releaseOn)
+            return (path == _holdPath ? 20 : _delay + (path == "/api/v1/state" ? _stateDelay : 0), _state, _infoStatus, _info, _releaseOn)
         }
         if path == releasePath { release() }
         if delay > 0 { hold(delay) }
@@ -99,6 +102,36 @@ func makeModel(_ server: FakeServer = FakeServer(), args: [String] = [], storage
 let labURL = URL(string: "https://lab.example.ts.net")!
 
 @MainActor @Suite(.serialized) struct AppModelTests {
+    /// `/state` answered, `/actions` hangs: the new state shows at once, not after the slow list.
+    @Test func freshStateShowsWhileASlowListLoads() async throws {
+        let (m, server, storage, _) = makeModel()
+        let lab = ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity)
+        try m.save(lab, token: nil)
+        server.holdPath = "/api/v1/actions"
+        let refresh = Task { await m.refresh() }
+        try await server.waitForCalls("/api/v1/actions")
+        #expect(m.selectedStatus.snapshot != nil && m.selectedStatus.error == nil)
+        #expect(storage.read(Snapshot.self, Snapshot.fileName(lab.id)) != nil)
+        server.release()
+        await refresh.value
+        #expect(!m.selectedStatus.actions.isEmpty && !m.selectedStatus.loading)
+    }
+
+    /// The server was removed while a slow list loads: its answers don't bring it back.
+    @Test func aRemovedServerStaysGoneWhileASlowListLoads() async throws {
+        let (m, server, storage, _) = makeModel()
+        let lab = ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity)
+        try m.save(lab, token: nil)
+        server.holdPath = "/api/v1/state"
+        let refresh = Task { await m.refresh() }
+        try await server.waitForCalls("/api/v1/state")
+        m.remove(lab.id)
+        server.release()
+        await refresh.value
+        #expect(m.status[lab.id] == nil)
+        #expect(storage.read(Snapshot.self, Snapshot.fileName(lab.id)) == nil)
+    }
+
     @Test func savingAndTokens() throws {
         let (m, _, _, tokens) = makeModel()
         var lab = ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .token)

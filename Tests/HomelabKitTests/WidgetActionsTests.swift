@@ -169,6 +169,27 @@ import Testing
         #expect(try take(WidgetActions.tapURL(tile).absoluteString))
     }
 
+    /// A tap while the server was off waits for the list. Hours later nobody expects the PC to wake up: the form opens.
+    @MainActor @Test func anOldWidgetTapAsksInsteadOfRunning() async throws {
+        let server = FakeServer()
+        server.actions = Data(#"{"actions":[{"name":"wake-pc","label":"Wake PC","fields":[]}]}"#.utf8)
+        let (m, _, storage, _) = makeModel(server)
+        let clock = TestClock()
+        m.clock = { clock.now }
+        try m.save(ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity), token: nil)
+        await m.refresh()
+        m.validateTab()
+        let key = try #require(storage.read(ActionUsage.self, ActionUsage.fileName)?.runKey)
+        let link = try #require(URL(string: "homelab://actions/wake-pc?run=1&runkey=\(key)"))
+        m.open(link)
+        clock.advance(30)   // a slow start, Face ID
+        #expect(m.takeOpenActionForm()?.run == true)
+        m.open(link)
+        clock.advance(2 * 3600)
+        let late = try #require(m.takeOpenActionForm())
+        #expect(late.spec.name == "wake-pc" && late.run == false)
+    }
+
     @Test func argLabelIsTheOptionInWordsNeverTheRawArgument() throws {
         let json = #"{"actions":[{"name":"commute-mode","label":"Bike or U6","fields":[],"arg":[{"label":"Way","parts":[{"kind":"date","label":"Day"},{"kind":"literal","text":":"},{"kind":"choice","label":"Way","options":[{"value":"bike","label":"Bike"},{"value":"u6","label":"U6"}]}]}]}]}"#
         let spec = try #require(try JSONDecoder().decode(ActionList.self, from: Data(json.utf8)).actions.first)

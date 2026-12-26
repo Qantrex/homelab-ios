@@ -83,12 +83,22 @@ public struct PublicRoute: Sendable, Equatable, CustomStringConvertible, CustomD
         }
     }
 
-    static func shouldFallBack(status: Int, method: String) -> Bool {
-        switch status {
+    /// `body`: a 502, 503 or 504 with the server's own `{"error": "..."}` ("Seerr did not answer") came from the server
+    /// itself, so the route works: it is an answer like any other, and a write is never sent a second time for it.
+    static func shouldFallBack(status: Int, method: String, body: Data) -> Bool {
+        if (502...504).contains(status), APIError.serverErrorText(body) != nil { return false }
+        return switch status {
         case 502, 503, 521, 522, 523, 530: true
         case 504, 524: method == "GET"
         default: false
         }
+    }
+
+    /// Did the public route refuse the keys (Cloudflare Access, or the server's plain "forbidden")? A 403 with the
+    /// server's own reason ("bad button": an Approve that expired) passed the login and is about the request.
+    static func refusedKeys(status: Int, body: Data) -> Bool {
+        if status == 403, case .refused? = APIError.from(status: status, body: body) { return false }
+        return status == 401 || status == 403 || (300..<400).contains(status)
     }
 }
 

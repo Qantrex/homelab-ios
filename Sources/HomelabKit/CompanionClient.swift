@@ -275,7 +275,7 @@ public struct CompanionClient: CompanionAPI {
 
     /// Sends over the public route first when there is one, else (or when that failed at the network level) over the
     /// tailnet address. A 401/403/redirect from the public route is NOT retried on the tailnet: it throws
-    /// `APIError.publicRouteRefused`, so a wrong key is seen, not hidden. The tailnet request never carries the
+    /// `APIError.publicRouteRefused`, so a wrong key is seen, not hidden (a 403 with the server's own reason is passed on). The tailnet request never carries the
     /// public secrets, and the public one never the tailnet token.
     func routed(_ request: URLRequest, maxBytes: Int) async throws -> (Data, HTTPURLResponse) {
         guard let route, let host = route.baseURL.host, !health.isDown(host),
@@ -285,12 +285,12 @@ public struct CompanionClient: CompanionAPI {
         let method = request.httpMethod ?? "GET"
         do {
             let (data, response) = try await transport.send(pub, maxBytes: maxBytes)
-            if PublicRoute.shouldFallBack(status: response.statusCode, method: method) {
+            if PublicRoute.shouldFallBack(status: response.statusCode, method: method, body: data) {
                 health.markDown(host)
                 return try await transport.send(request, maxBytes: maxBytes)
             }
             health.markUp(host)
-            if [401, 403].contains(response.statusCode) || (300..<400).contains(response.statusCode) {
+            if PublicRoute.refusedKeys(status: response.statusCode, body: data) {
                 throw APIError.publicRouteRefused(status: response.statusCode)
             }
             return (data, response)

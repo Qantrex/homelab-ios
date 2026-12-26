@@ -103,6 +103,48 @@ import Testing
         #expect(s.requests.count == 1)
     }
 
+    /// The agent answers some requests with a 502/503 of its own (a service behind it is down). That is an answer, not
+    /// a dead tunnel: nothing is sent a second time and the route stays in use.
+    @Test func theServersOwn502IsAnAnswerNotADeadRoute() async throws {
+        for status in [502, 503, 504] {
+            let health = PublicRouteHealth()
+            let t = FakeTransport { r in
+                r.url?.path.hasSuffix("/info") == true ? .init(body: Fixtures.data("info.json") ?? Data())
+                    : .init(status: status, body: Data(#"{"error":"Seerr did not answer"}"#.utf8))
+            }
+            let c = client(t, health: health)
+            await #expect(throws: APIError.serverSaid(status: status, text: "Seerr did not answer")) {
+                _ = try await c.search(q: "dune")
+            }
+            await #expect(throws: APIError.serverSaid(status: status, text: "Seerr did not answer")) {
+                _ = try await c.run("wake-pc", arg: "", payload: [:])
+            }
+            #expect(t.requests.count == 2)   // the action was sent once
+            _ = try await c.info()
+            #expect(t.requests.allSatisfy { $0.url?.host == "api.example.org" })
+        }
+        // Cloudflare's own page still means the server can't be reached that way.
+        let down = FakeTransport { r in
+            r.url?.host == "api.example.org" ? .init(status: 502, body: Data("<html>Bad gateway</html>".utf8), headers: ["Content-Type": "text/html"])
+                : .init(body: Fixtures.data("info.json") ?? Data())
+        }
+        _ = try await client(down).info()
+        #expect(down.requests.count == 2)
+    }
+
+    /// A 403 with the server's own reason (an Approve button that expired) isn't about the keys.
+    @Test func anExpiredButtonDoesNotBlameTheKeys() async throws {
+        let t = FakeTransport(status: 403, json: #"{"error":"bad button"}"#)
+        do {
+            _ = try await client(t).press("ok|x|1")
+            Issue.record("did not throw")
+        } catch let e as APIError {
+            #expect(e == .refused("bad button"))
+            #expect(ActionReport.pressed("restart sonarr", .failure(e), hasChat: true).title == "No longer valid")
+        }
+        #expect(t.requests.count == 1)
+    }
+
     @Test func aDeadRouteIsSkippedForAMinute() async throws {
         let clock = TestClock()
         let health = PublicRouteHealth(now: { clock.now })
