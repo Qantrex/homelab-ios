@@ -600,6 +600,15 @@ class BridgeEndToEnd(unittest.TestCase):
             out[path] = (code, json.dumps(obj) + json.dumps(dict(resp.getheaders())))
         return out
 
+    def test_status_is_unknown_until_every_source_has_answered(self):
+        app = rs.RealApp(rs.Config({"name": "bridge", "tokens": [TOKEN], "sources": [
+            {"name": "Lab", "type": "example", "url": "http://127.0.0.1:9", "key_env": "LAB_KEY"}]}, env=ENV))
+        app.collector.get = lambda: {"checked": "2026-11-07T10:00:00+01:00", "problems": [], "hosts": []}
+        self.assertEqual(app.state({}, None)[1]["status"], "unknown")
+        st = app.sources.states["Lab"]
+        st.checked, st.result = "2026-11-07T10:00:00+01:00", {"problems": [], "hosts": [], "cards": [], "services": []}
+        self.assertEqual(app.state({}, None)[1]["status"], "ok")
+
     def test_merged_answers(self):
         up = FakeUpstream(recording("example", "normal")).start()
         self.addCleanup(up.stop)

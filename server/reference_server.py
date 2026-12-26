@@ -878,6 +878,8 @@ class Actions:
             return 403, {"error": "forged or outdated button"}
         if verb == "DENY":
             self._remove(path)
+            if os.path.exists(path):   # still approvable, so it isn't denied
+                return 500, {"error": "could not remove the pending file", "text": "could not deny %s" % pid}
             log("action %s denied" % pid)
             return 200, {"text": "denied %s" % pid}
         if verb == "ALWAYS" and not data.get("offer_always"):
@@ -962,6 +964,8 @@ def run_bounded(argv, env, timeout, cap=MAX_CHILD_OUTPUT):
                 if size > cap:
                     kill_group(proc)
                     break
+            elif proc.poll() is not None:
+                break   # it ended; a program it left running in the background still holds the pipe
         proc.wait(timeout=max(deadline - time.monotonic(), 0.1))
     except BaseException:
         kill_group(proc)
@@ -990,10 +994,12 @@ class Chat:
         self._load()
 
     def _load(self):
+        torn = False
         try:
             with open(self.path, "r", encoding="utf-8", errors="replace") as fh:   # a damaged line is skipped
                 for line in fh:
                     self.lines_on_disk += 1
+                    torn = not line.endswith("\n")
                     try:
                         msg = json.loads(line)
                     except ValueError:
@@ -1005,6 +1011,15 @@ class Chat:
         self.messages = self.messages[-KEEP_MESSAGES:]
         if self.messages:
             self.last_id = max(m["id"] for m in self.messages)
+        try:
+            if torn:
+                with open(self.path, "a", encoding="utf-8") as fh:
+                    fh.write("\n")   # the next message gets a line of its own
+            if self.messages and self.messages[-1].get("from") == "me":   # stopped in the middle of the reply
+                self._append(self._new("agent", "No answer: the bridge restarted while it was working on this.",
+                                       job="chat", status="ERROR"))
+        except OSError as exc:
+            log("chat: could not write the history (%s)" % short_error(exc))
 
     def _append(self, msg):
         """Caller holds the lock."""
@@ -1054,6 +1069,8 @@ class Chat:
                     reply = "%s\n(exit %d)" % (reply, code)
             except subprocess.TimeoutExpired:
                 status, reply = "ERROR", "No answer within %d s." % self.timeout
+                if msg["text"] != "…":
+                    reply = "%s\n(no answer within %d s)" % (msg["text"], self.timeout)
             except OSError as exc:
                 status, reply = "ERROR", "chat_command could not start (%s)" % short_error(exc)
             if len(reply) > 20000:
@@ -1105,6 +1122,7 @@ class Chat:
             while True:
                 left = deadline - time.monotonic()
                 if left <= 0:
+                    publish(force=True)   # what it said so far stays in the chat
                     raise subprocess.TimeoutExpired(self.command, self.timeout)
                 ready, _, _ = select.select([fd], [], [], min(left, self.partial_interval))
                 if ready:
@@ -1117,6 +1135,8 @@ class Chat:
                         cut = True
                         kill_group(proc)
                         break
+                elif proc.poll() is not None:
+                    break   # it ended; a program it left running in the background still holds the pipe
                 publish()
             publish(force=True)
             proc.wait(timeout=max(deadline - time.monotonic(), 0.1))
@@ -1248,6 +1268,8 @@ class RealApp:
             status = "problem"
         elif problems:
             status = "warning"
+        elif self.sources and any(s["state"] == "never" for s in self.sources.status()):
+            status = "unknown"   # just started: a source that has not answered yet may have a problem
         else:
             status = "ok"
         out = {"time": now_iso(), "status": status}

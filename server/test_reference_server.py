@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -446,6 +447,15 @@ class RealModeTest(unittest.TestCase):
         self.assertEqual((code, obj["text"]), (200, "denied dn01"))
         self.assertFalse(os.path.exists(path))
 
+    def test_button_deny_that_cannot_remove_is_an_error(self):
+        path = self.add_pending("dn02")
+        action = {"action": self.buttons("dn02")["deny"]}
+        with mock.patch.object(rs.os, "remove", side_effect=PermissionError("read-only")):
+            code, _, obj = self.post("/api/v1/button", action)
+        self.assertEqual(code, 500)
+        self.assertIn("error", obj)
+        self.assertTrue(os.path.exists(path))
+
     def test_button_always_only_when_offered(self):
         self.add_pending("al01")
         self.assertNotIn("always", self.buttons("al01"))
@@ -652,13 +662,41 @@ class RealModeTest(unittest.TestCase):
         mid = chat.post("go")[1]["id"]
         wait_for(lambda: not chat.busy, timeout=10)
         m = chat.page(mid)["messages"][0]
-        self.assertEqual(m["status"], "ERROR")
+        self.assertEqual((m["status"], m["text"]), ("ERROR", "half\n(no answer within 1 s)"))
         self.assertNotIn("partial", m)
         bad = rs.Chat(["sh", "-c", "cat >/dev/null; echo oops; exit 3"], os.path.join(self.tmp, "chat7"))
         mid = bad.post("go")[1]["id"]
         wait_for(lambda: not bad.busy, timeout=10)
         m = bad.page(mid)["messages"][0]
         self.assertEqual((m["status"], m["text"]), ("ERROR", "oops\n(exit 3)"))
+
+    def test_a_question_cut_off_by_a_restart_gets_an_answer(self):
+        state = os.path.join(self.tmp, "chat8")
+        os.makedirs(state)
+        path = os.path.join(state, "messages.jsonl")
+        with open(path, "w") as fh:
+            fh.write('{"id": 5, "from": "me", "text": "go"}\n')
+        page = rs.Chat(["/bin/cat"], state).page(5)
+        self.assertEqual([(m["from"], m["status"]) for m in page["messages"]], [("agent", "ERROR")])
+        self.assertIn("restarted", page["messages"][0]["text"])
+        self.assertEqual(len(rs.Chat(["/bin/cat"], state).page(0)["messages"]), 2)   # once, not at every start
+
+    def test_a_message_after_a_torn_line_is_kept(self):
+        state = os.path.join(self.tmp, "chat9")
+        os.makedirs(state)
+        with open(os.path.join(state, "messages.jsonl"), "w") as fh:
+            fh.write('{"id": 5, "from": "agent", "text": "hi"}\n{"id": 6, "fr')
+        chat = rs.Chat(["/bin/cat"], state)
+        chat.post("go")
+        wait_for(lambda: not chat.busy)
+        self.assertEqual([m["text"] for m in rs.Chat(["/bin/cat"], state).page(0)["messages"]], ["hi", "go", "go"])
+
+    def test_chat_command_that_leaves_a_child_is_done_when_it_exits(self):
+        chat = rs.Chat(["sh", "-c", "cat >/dev/null; echo hello; sleep 6 &"], os.path.join(self.tmp, "chat10"), timeout=4)
+        mid = chat.post("go")[1]["id"]
+        wait_for(lambda: not chat.busy, timeout=10)
+        m = chat.page(mid)["messages"][0]
+        self.assertEqual((m["status"], m["text"]), ("OK", "hello"))
 
     def test_chat_busy_is_reset_when_storing_the_reply_fails(self):
         chat = rs.Chat(["/bin/cat"], os.path.join(self.tmp, "chat3"))
@@ -762,6 +800,9 @@ class ChildProcessLimits(unittest.TestCase):
         out, code = rs.run_bounded(["yes"], dict(os.environ), 20, cap=1000)
         self.assertEqual(len(out), 1000)
         self.assertNotEqual(code, 0)
+
+    def test_action_that_leaves_a_child_is_done_when_it_exits(self):
+        self.assertEqual(rs.run_bounded(["sh", "-c", "echo started; sleep 6 &"], dict(os.environ), 3), (b"started\n", 0))
 
     def test_chat_timeout_kills_the_grandchild(self):
         pidfile = os.path.join(self.tmp, "cpid")
