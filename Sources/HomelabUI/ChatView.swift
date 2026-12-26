@@ -86,7 +86,9 @@ final class ChatModel {
             return true
         } catch {
             guard sid == serverID else { return false }
-            timeline.fail(local, message: APIError.from(error, host: host).message)
+            let e = APIError.from(error, host: host)
+            timeline.fail(local, message: e.message)
+            if e.mayHaveRun { kick += 1 }   // it may have arrived: look now, before it is sent a second time
             return false
         }
     }
@@ -275,7 +277,7 @@ struct ChatView: View {
                     ForEach(Array(chat.timeline.outgoing.enumerated()), id: \.element.id) { i, o in
                         OutgoingBubble(outgoing: o) {
                             chat.timeline.discard(o.id)
-                            draft = o.text
+                            draft = ChatTimeline.editing(o.text, draft: draft)
                         }
                         .padding(.top, gap(.me, after: i > 0 ? .me : all.last?.from))
                         .id("o\(o.id.uuidString)")

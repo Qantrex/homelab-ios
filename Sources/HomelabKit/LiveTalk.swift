@@ -339,7 +339,11 @@ public struct LiveTalk: Sendable, Equatable {
     /// is not working any more.
     public mutating func update(messages: [ChatMessage], working: Bool, now: Date = Date()) -> [String] {
         guard phase == .thinking || phase == .speaking, !replyDone, let mark else { return [] }
-        let answers = messages.filter { $0.from == .agent && $0.id > mark && !$0.isReport }
+        // Mark 0: the chat was not loaded when the words went out, so all of its history comes after the mark. The
+        // reply then starts at the newest message with these words; until that is listed there is none.
+        let words = said.prefix(CompanionClient.maxMessageLength)
+        let start = mark > 0 ? mark : messages.last { $0.from == .me && $0.text == words }?.id ?? .max
+        let answers = messages.filter { $0.from == .agent && $0.id > start && !$0.isReport }
         guard !answers.isEmpty else {
             // Nothing came and nothing is on its way.
             if !working, let sentAt, now.timeIntervalSince(sentAt) >= Self.replyTimeout { listen(now: now) }

@@ -346,3 +346,28 @@ import FoundationNetworking
         #expect(ServerInfo.Feature(rawValue: "speech") == .speech)
     }
 }
+
+@Suite struct LiveTalkUnloadedChatTests {
+    private func message(_ id: Int64, _ from: ChatMessage.Sender, _ text: String) -> ChatMessage {
+        ChatMessage(id: id, ts: nil, from: from, job: nil, status: nil, text: text)
+    }
+
+    /// The chat was not loaded when the words went out (mark 0): only the answer is read, not the whole history.
+    @Test func onlyTheAnswerIsReadWhenTheChatWasNotLoaded() {
+        var talk = LiveTalk()
+        talk.hear("is all fine")
+        talk.sent(after: 0)
+        let old = [message(1, .me, "is all fine"), message(2, .agent, "Old answer."), message(3, .me, "thanks"), message(4, .agent, "Sure.")]
+        _ = talk.update(messages: [], working: true)
+        let said = talk.update(messages: old + [message(5, .me, "is all fine"), message(6, .agent, "All fine.")], working: false)
+        #expect(said == ["All fine."])
+    }
+
+    @Test func nothingIsReadUntilTheSentWordsAreListed() {
+        var talk = LiveTalk()
+        talk.hear("is all fine")
+        talk.sent(after: 0)
+        #expect(talk.update(messages: [message(1, .me, "old"), message(2, .agent, "Old answer.")], working: true) == [])
+        #expect(talk.phase == .thinking)
+    }
+}

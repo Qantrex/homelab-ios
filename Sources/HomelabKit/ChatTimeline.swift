@@ -28,6 +28,10 @@ public struct ChatTimeline: Sendable, Equatable {
     /// The newest message when each send began, and the sends whose server id is only a guess (`confirm` without one).
     private var begunAfter: [UUID: Int64] = [:]
     private var guessed: Set<UUID> = []
+    /// Server ids known to be a certain send's: a failed send with the same words can't be that message.
+    private var claimed: Set<Int64> = []
+    /// Messages that were on screen at a clear but come after `clearedThrough`, which stays below a growing reply.
+    private var hidden: Set<Int64> = []
 
     public static let keep = 500
 
@@ -67,6 +71,7 @@ public struct ChatTimeline: Sendable, Equatable {
     /// newest hidden id, so only newer messages come in.
     public mutating func clear() {
         clearedThrough = cursor
+        hidden.formUnion(messages.filter { !$0.partial && $0.id > clearedThrough }.map(\.id))
         messages = []
         received = [:]
         outgoing.removeAll(where: \.failed)
@@ -81,6 +86,7 @@ public struct ChatTimeline: Sendable, Equatable {
     /// Shows the cleared messages again: the next load starts from the beginning.
     public mutating func unclear() {
         clearedThrough = 0
+        hidden = []
         messages = []
         received = [:]
     }
@@ -101,10 +107,16 @@ public struct ChatTimeline: Sendable, Equatable {
     /// Adds a page of server messages, received at `now`.
     public mutating func merge(_ page: MessagePage, now: Date = Date()) {
         var byID = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
-        for m in page.messages where m.id > clearedThrough {
+        for m in page.messages where m.id > clearedThrough && !hidden.contains(m.id) {
             if m.partial, byID[m.id]?.text != m.text || changed[m.id] == nil { changed[m.id] = now }
             byID[m.id] = m   // a partial message is replaced in place by its id, in the end by the final one
             received[m.id] = now
+        }
+        // The page starts below a growing reply (`cursor`), so an idle server that doesn't list it gave it up (it
+        // restarted): nothing will ever finish it.
+        if page.busy.isEmpty {
+            let listed = Set(page.messages.map(\.id))
+            byID = byID.filter { !$0.value.partial || listed.contains($0.key) }
         }
         messages = byID.values.sorted { $0.id < $1.id }.suffix(Self.keep).map { $0 }
         let kept = Set(messages.map(\.id))
@@ -112,13 +124,22 @@ public struct ChatTimeline: Sendable, Equatable {
         changed = changed.filter { kept.contains($0.key) && byID[$0.key]?.partial == true }
         busy = page.busy
         // A sent message is confirmed once the server lists its id, or a later "me" message with the same text.
+        let arrivedAnyway = Set(outgoing.filter { $0.failed && arrived($0) }.map(\.id))
         outgoing.removeAll { [guessed] o in
             switch o.state {
             case .sent(let id): byID[id] != nil && !guessed.contains(o.id)   // a guess can be an agent message's id
                 || messages.contains { $0.from == .me && $0.text == o.text && $0.id >= id }
-            default: false
+            case .failed: arrivedAnyway.contains(o.id)
+            case .sending: false
             }
         }
+    }
+
+    /// The server lists a send that failed here: only its answer got lost on the way (a timeout, a dropped
+    /// connection). Without a message loaded before the send it can't tell the new one from an old one.
+    private func arrived(_ o: Outgoing) -> Bool {
+        guard let before = begunAfter[o.id], before > 0 else { return false }
+        return messages.contains { $0.id > before && $0.from == .me && $0.text == o.text && !claimed.contains($0.id) }
     }
 
     /// Adds the user's message right away. Returns its local id.
@@ -131,6 +152,7 @@ public struct ChatTimeline: Sendable, Equatable {
 
     public mutating func confirm(_ local: UUID, serverID: Int64?) {
         guard let i = outgoing.firstIndex(where: { $0.id == local }) else { return }
+        if let serverID { claimed.insert(serverID) }
         let text = outgoing[i].text, before = begunAfter.removeValue(forKey: local) ?? 0
         let listed = messages.contains { m in
             if let serverID { return m.id == serverID }
@@ -150,10 +172,17 @@ public struct ChatTimeline: Sendable, Equatable {
     public mutating func fail(_ local: UUID, message: String) {
         guard let i = outgoing.firstIndex(where: { $0.id == local }) else { return }
         outgoing[i].state = .failed(message)
+        if arrived(outgoing[i]) { discard(local) }
+    }
+
+    /// "Tap to edit" on a failed send: its words go back into the field, after what is typed there already.
+    public static func editing(_ failed: String, draft: String) -> String {
+        draft.contains { !$0.isWhitespace } ? draft + "\n" + failed : failed
     }
 
     public mutating func discard(_ local: UUID) {
         outgoing.removeAll { $0.id == local }
+        begunAfter[local] = nil
     }
 
     public mutating func reset() {
@@ -162,6 +191,10 @@ public struct ChatTimeline: Sendable, Equatable {
         busy = []
         received = [:]
         changed = [:]
+        begunAfter = [:]
+        guessed = []
+        claimed = []
+        hidden = []
         clearedThrough = 0
     }
 
