@@ -26,6 +26,16 @@ public enum WidgetPolicy {
         return new.fetched > current.fetched
     }
 
+    /// The status a widget draws: old data doesn't say how things are now, so it gets no green check.
+    public static func shownStatus(_ status: OverallStatus, stale: Bool) -> OverallStatus {
+        stale ? .unknown : status
+    }
+
+    /// The one line above the lock-screen clock: "All good", "All good · 3 h ago" when the data is old.
+    public static func inlineStatus(headline: String, pending: Int, age: String, stale: Bool) -> String {
+        [headline, pending > 0 ? "\(pending) waiting" : "", stale ? age : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     public enum Kind: String, Sendable, CaseIterable {
         case departures, deadlines, todos
     }

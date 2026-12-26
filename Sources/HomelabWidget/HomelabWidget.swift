@@ -184,7 +184,7 @@ struct StatusView: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
 
-    private var status: OverallStatus { entry.state?.status ?? .unknown }
+    private var status: OverallStatus { WidgetPolicy.shownStatus(entry.state?.status ?? .unknown, stale: entry.stale) }
 
     var body: some View {
         switch family {
@@ -206,7 +206,8 @@ struct StatusView: View {
             }
             .widgetURL(URL(string: "homelab://today"))
         case .accessoryInline:
-            Label("\(entry.mood.headline)\(entry.pending > 0 ? " · \(entry.pending) waiting" : "")", systemImage: status.symbol)
+            Label(WidgetPolicy.inlineStatus(headline: entry.mood.headline, pending: entry.pending, age: entry.age, stale: entry.stale),
+                  systemImage: status.symbol)
         default:
             small
         }
@@ -291,6 +292,11 @@ struct DayView: View {
         guard line?.isTomorrow == true, let day = DayTimeline.plainDay(card?.date) else { return entry.dateLine }
         return day.formatted(.dateTime.weekday(.abbreviated).day())
     }
+    /// "Tomorrow", "Today", or "From yesterday" for a cached card of an earlier day.
+    private var dayTitle: String {
+        if line?.isTomorrow == true { return String(localized: "Tomorrow") }
+        return line?.staleText(card?.date) ?? String(localized: "Today")
+    }
     /// The stop to show big: the next one, or the last one once the day is over.
     private var focus: DayTimeline.Stop? { line.flatMap { $0.next ?? $0.stops.last } }
 
@@ -303,7 +309,7 @@ struct DayView: View {
                     Text(detail(stop, line)).font(.caption).lineLimit(1).accessibilityLabel(Format.spoken(detail(stop, line)))
                     Text(rest(line)).font(Typo.data(.caption2)).foregroundStyle(.secondary).lineLimit(1)
                 } else {
-                    Text(line?.isTomorrow == true ? "Tomorrow" : "Today").font(.headline)
+                    Text(dayTitle).font(.headline)
                     Text(empty).font(.caption).lineLimit(2)
                 }
             }
@@ -312,6 +318,8 @@ struct DayView: View {
             if let stop = focus, let line, stop.phase == .next {
                 Text("\(stop.item.title ?? "") \(stop.item.value ?? "") · \(line.widgetCountdown ?? "")")
                     .accessibilityLabel(Format.spoken("\(stop.item.title ?? "") \(stop.item.value ?? ""), \(line.widgetCountdown ?? "")"))
+            } else if line?.isStale == true {
+                Text(dayTitle)
             } else {
                 Text(empty)
             }
@@ -324,7 +332,7 @@ struct DayView: View {
 
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Meta(line?.isTomorrow == true ? String(localized: "Tomorrow") : entry.dateLine)
+            Meta(line?.isTomorrow == true || line?.isStale == true ? dayTitle : entry.dateLine)
             Spacer(minLength: 0)
             if let stop = focus, let line {
                 Text(stop.item.title ?? "").font(.footnote.weight(.medium)).foregroundStyle(Palette.secondary).lineLimit(1)
@@ -354,8 +362,8 @@ struct DayView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 // The mode comes from the card's date, never from its title: a cached evening card read after midnight
                 // is today's again. In tomorrow mode the date beside it is the card's own.
-                Text(line?.isTomorrow == true ? "Tomorrow" : "Today").font(.headline).foregroundStyle(Palette.text).lineLimit(1)
-                Meta(dayDateLine)
+                Text(dayTitle).font(.headline).foregroundStyle(Palette.text).lineLimit(1)
+                if line?.isStale != true { Meta(dayDateLine) }
                 Spacer(minLength: 4)
                 if entry.stale && entry.snapshot != nil { StaleAge(entry: entry) } else { Meta(entry.age, color: Palette.tertiary) }
             }

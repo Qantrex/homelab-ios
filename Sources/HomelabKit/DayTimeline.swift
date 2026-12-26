@@ -39,6 +39,15 @@ public struct DayTimeline: Equatable, Sendable {
     /// Real minutes from `now` to the next stop (DST nights included); nil when there is none.
     private var toNext: Int?
 
+    /// "From yesterday", "From Wed 4 Nov": the cached card is older than today, so nothing on it counts down. Nil when
+    /// it isn't.
+    public func staleText(_ date: String?) -> String? {
+        guard isStale else { return nil }
+        if staleDays == 1 { return "From yesterday" }
+        guard let day = Self.day(date) else { return "From an earlier day" }
+        return "From \(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"
+    }
+
     /// More stops than this don't fit side by side on a phone; the view lays them out top to bottom instead.
     public static let maxAcross = 4
 

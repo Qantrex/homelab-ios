@@ -81,7 +81,12 @@ public struct AlertTracker: Codable, Sendable, Equatable {
         // Another server's deals are not this one's: what was learned is forgotten (before the new list is learned).
         let dealsKnown = dealsLearned && !serverChanged
         defer {
-            seenProblems = Set(state.problems.map(\.id))
+            // A source that can't be read reports only "<name>:source": its other problems are unknown then, not
+            // solved, so they stay seen and aren't announced again when it answers.
+            let ids = Set(state.problems.map(\.id))
+            let unread = ids.filter { $0.hasSuffix(":source") }.map { $0.dropLast("source".count) }
+            let kept = serverChanged ? [] : seenProblems.filter { id in unread.contains { id.hasPrefix($0) } }
+            seenProblems = ids.union(kept)
             seenPending = Set(state.pending.map(\.id))
             if serverChanged { seenDeals = []; seenDealsAt = [:]; dealsLearned = false }
             if let deals {

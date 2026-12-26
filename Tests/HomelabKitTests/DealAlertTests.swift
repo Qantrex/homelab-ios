@@ -175,3 +175,25 @@ import Testing
         #expect(Voice.line(for: .empty(.deals), personality: .off, now: now) == nil)
     }
 }
+
+@Suite struct SourceFailureAlertTests {
+    private func state(_ ids: [String]) -> HomelabState {
+        var s = HomelabState()
+        s.problems = ids.map { Problem(id: $0, text: $0) }
+        return s
+    }
+
+    /// While a source can't be read, its problems are unknown, not solved: they are not announced again after it.
+    @Test func aFailedSourcePollDoesNotRepeatItsProblems() {
+        var t = AlertTracker()
+        let t0 = Date()
+        _ = t.update(with: state([]), server: "lab", now: t0)
+        #expect(t.update(with: state(["Kuma:monitor-3"]), server: "lab", now: t0 + 60).count == 1)
+        #expect(t.update(with: state(["Kuma:source"]), server: "lab", now: t0 + 120).map(\.id) == ["problem-Kuma:source"])
+        #expect(t.update(with: state(["Kuma:source"]), server: "lab", now: t0 + 180).isEmpty)
+        #expect(t.update(with: state(["Kuma:monitor-3", "Kuma:monitor-4"]), server: "lab", now: t0 + 240).map(\.id) == ["problem-Kuma:monitor-4"])
+        // Really solved, then back: that is news again.
+        _ = t.update(with: state([]), server: "lab", now: t0 + 300)
+        #expect(t.update(with: state(["Kuma:monitor-3"]), server: "lab", now: t0 + 360).count == 1)
+    }
+}

@@ -673,8 +673,8 @@ struct DaySection: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
-                    } else if line.isStale {
-                        Text(Self.staleText(line.staleDays, card.date)).font(Typo.meta).foregroundStyle(Palette.tertiary)
+                    } else if let old = line.staleText(card.date) {
+                        Text(old).font(Typo.meta).foregroundStyle(Palette.tertiary)
                             .accessibilityAddTraits(.isHeader)
                     }
                     if line.stops.isEmpty {
@@ -706,7 +706,7 @@ struct DaySection: View {
             }
             .panel()
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(line.isTomorrow ? String(localized: "Tomorrow") : line.isStale ? Self.staleText(line.staleDays, card.date) : String(localized: "Today")))
+            .accessibilityLabel(Text(line.isTomorrow ? String(localized: "Tomorrow") : line.staleText(card.date) ?? String(localized: "Today")))
             }
         }
     }
@@ -743,13 +743,6 @@ struct DaySection: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// "From yesterday", "From Wed 4 Nov": the cached card is older than today, so nothing on it counts down.
-    static func staleText(_ days: Int, _ date: String?) -> String {
-        if days == 1 { return String(localized: "From yesterday") }
-        guard let day = DayTimeline.day(date) else { return String(localized: "From an earlier day") }
-        return String(localized: "From \(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
     }
 
     /// Side by side: equal columns, each with its piece of the line on top (shared with the Day widget).

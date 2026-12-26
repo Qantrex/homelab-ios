@@ -84,6 +84,8 @@ public struct DepartureBoard: Equatable, Sendable {
             g.departures = g.departures.filter { $0.due > now }.sorted { $0.due < $1.due }
             return g.departures.isEmpty ? nil : g
         }
+        // Every train of the card has left (an old, cached card): its disruption was about them.
+        if copy.groups.isEmpty, !groups.isEmpty { copy.disruption = nil }
         return copy
     }
 

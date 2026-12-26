@@ -313,3 +313,40 @@ import Testing
         #expect(tl.isTomorrow && tl.next?.item.title == "Wake-up" && tl.notes.map(\.title) == ["Substitution"])
     }
 }
+
+@Suite struct OldDepartureTests {
+    /// A cached card whose trains have all left: its disruption was about them.
+    @Test func anOldDisruptionGoesWithItsTrains() {
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        let card = Card(id: "departures", title: "U6", style: .departures, text: "U6: broken train",
+                        items: [Card.Item(title: "Floridsdorf", value: "07:31", due: due)])
+        #expect(DepartureBoard(card: card).upcoming(now: due.addingTimeInterval(-60)).isDisrupted)
+        #expect(!DepartureBoard(card: card).upcoming(now: due.addingTimeInterval(12 * 3600)).isDisrupted)
+        // Sent without any train: the text is all there is to say.
+        let closed = Card(id: "departures", title: "U6", style: .departures, text: "U6: closed", items: [])
+        #expect(DepartureBoard(card: closed).upcoming(now: due).isDisrupted)
+    }
+}
+
+@Suite struct OldWidgetDataTests {
+    @Test func oldStatusHasNoGreenCheckAndSaysItsAge() {
+        #expect(WidgetPolicy.shownStatus(.ok, stale: false) == .ok)
+        #expect(WidgetPolicy.shownStatus(.ok, stale: true) == .unknown)
+        #expect(WidgetPolicy.inlineStatus(headline: "All good", pending: 0, age: "3 min ago", stale: false) == "All good")
+        #expect(WidgetPolicy.inlineStatus(headline: "All good", pending: 2, age: "3 h ago", stale: true) == "All good · 2 waiting · 3 h ago")
+    }
+
+    @Test func aDayFromYesterdayIsNotCalledToday() {
+        var card = Card(id: "today", title: "Today", style: .metrics, text: nil, items: [Card.Item(title: "Leave", value: "06:20")])
+        card.date = "2026-11-07"
+        func text(_ days: Double) -> String? {
+            let noon = DayTimeline.day("2026-11-07")!.addingTimeInterval((days * 24 + 12) * 3600)
+            return DayTimeline(card: card, now: noon).staleText(card.date)
+        }
+        #expect(text(0) == nil)
+        #expect(text(-1) == nil)
+        #expect(text(1) == "From yesterday")
+        #expect(text(3)?.hasPrefix("From ") == true)
+        #expect(text(3) != "From yesterday")
+    }
+}
