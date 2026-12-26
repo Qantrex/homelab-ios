@@ -378,3 +378,11 @@ import Testing
         #expect(out == .failed(OutboxError.full.message))
     }
 }
+
+@Suite struct SharedPhotoTests {
+    @Test func aPhotoThatCannotBeReadIsNotLeftOutSilently() throws {
+        let page = Data([1])
+        #expect(try ShareRouter.pages([page, page]) == [page, page])
+        #expect(throws: ShareRefusal.unreadableImages(1)) { try ShareRouter.pages([page, nil, page]) }
+    }
+}

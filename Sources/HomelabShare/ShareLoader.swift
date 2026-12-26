@@ -113,18 +113,19 @@ enum ShareLoader {
     /// Photos become one PDF. One photo at a time is thumbnailed and compressed straight from its file.
     private static func loadImages(_ providers: [NSItemProvider]) async -> Result<LoadedShare, ShareRefusal> {
         guard providers.count <= ShareLimits.maxImages else { return .failure(.tooManyImages) }
-        var pages: [Data] = []
+        var loaded: [Data?] = []
         for p in providers {
             let jpeg: Data? = await withCheckedContinuation { c in
                 _ = p.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
                     c.resume(returning: url.flatMap { PageEncoder.jpeg(fileURL: $0) })
                 }
             }
-            if let jpeg { pages.append(jpeg) }
+            loaded.append(jpeg)
         }
-        guard let pdf = PDFWriter.pdf(jpegs: pages) else { return .failure(.nothing) }
         let title = "Photos " + ShareRouter.defaultScanTitle().dropFirst("Scan ".count)
         do {
+            let pages = try ShareRouter.pages(loaded)
+            guard let pdf = PDFWriter.pdf(jpegs: pages) else { return .failure(.nothing) }
             let item = try ShareRouter.item(pdf: pdf, title: title)
             let count = pages.count == 1 ? "1 photo" : "\(pages.count) photos"
             return .success(LoadedShare(item: item, detail: "\(count) as one PDF, \(Self.size(pdf.count))", editableTitle: true))

@@ -84,6 +84,7 @@ public enum ShareRefusal: Error, Equatable, Sendable {
     case notPDF
     case tooLarge(bytes: Int)
     case tooManyImages
+    case unreadableImages(Int)
 
     public var message: String {
         switch self {
@@ -95,6 +96,7 @@ public enum ShareRefusal: Error, Equatable, Sendable {
         case .notPDF: "That file is not a PDF."
         case .tooLarge(let bytes): "That is \(Self.mb(bytes)) MB, more than the \(ShareLimits.maxPDFBytes / 1_048_576) MB the server takes."
         case .tooManyImages: "Up to \(ShareLimits.maxImages) photos at once."
+        case .unreadableImages(let n): "\(n) of the photos couldn't be read, so nothing was sent. If they are in iCloud, open them in Photos first."
         }
     }
 
@@ -105,6 +107,14 @@ public enum ShareRefusal: Error, Equatable, Sendable {
 }
 
 public enum ShareRouter {
+    /// The pages of one PDF, nil for a photo that couldn't be loaded. One missing page refuses all of them: a
+    /// document that silently lacks a page is found out only when the paper is gone.
+    public static func pages(_ loaded: [Data?]) throws -> [Data] {
+        let read = loaded.compactMap { $0 }
+        guard read.count == loaded.count else { throw ShareRefusal.unreadableImages(loaded.count - read.count) }
+        return read
+    }
+
     /// The first http(s) link in free text ("Look at https://www.willhaben.at/iad/x-123456789/ !"). Trailing
     /// punctuation is not part of the link.
     public static func firstURL(in text: String) -> URL? {
