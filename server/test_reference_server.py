@@ -804,6 +804,22 @@ class ChildProcessLimits(unittest.TestCase):
     def test_action_that_leaves_a_child_is_done_when_it_exits(self):
         self.assertEqual(rs.run_bounded(["sh", "-c", "echo started; sleep 6 &"], dict(os.environ), 3), (b"started\n", 0))
 
+    def test_the_last_output_is_read_when_the_thread_is_held_up(self):
+        real = rs.select.select
+
+        def slow(*args):
+            out = real(*args)
+            if not out[0]:
+                time.sleep(0.4)   # the command prints and exits right after an empty look
+            return out
+
+        with mock.patch.object(rs.select, "select", side_effect=slow):
+            self.assertEqual(rs.run_bounded(["sh", "-c", "sleep 0.7; echo done"], dict(os.environ), 5), (b"done\n", 0))
+            chat = rs.Chat(["sh", "-c", "cat >/dev/null; sleep 1.2; echo answer"], os.path.join(self.tmp, "c3"), timeout=5)
+            mid = chat.post("go")[1]["id"]
+            wait_for(lambda: not chat.busy, timeout=10)
+        self.assertEqual(chat.page(mid)["messages"][0]["text"], "answer")
+
     def test_chat_timeout_kills_the_grandchild(self):
         pidfile = os.path.join(self.tmp, "cpid")
         chat = rs.Chat(["sh", "-c", "cat >/dev/null; sleep 30 & echo $! > %s; wait" % pidfile],

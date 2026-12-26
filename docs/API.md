@@ -551,7 +551,8 @@ The app shows a partial message at once with a small "writing…" mark, replaces
 1 s while a message is partial or `busy` is not empty (back to its normal rhythm afterwards). Because a message is
 only listed for an `after` below its id, the app asks `after=<id of the partial message - 1>` until it is final.
 A partial message with `pending` shows no buttons until it is final. A partial reply that does not change for 60 s is
-treated as abandoned.
+treated as abandoned, and one that a page with an empty `busy` does not list is dropped: list a reply that is still
+being written on every such page, or report `busy`.
 
 ```json
 {"messages": [{"id": 1762290600000000002, "from": "agent", "job": "chat", "status": "OK",

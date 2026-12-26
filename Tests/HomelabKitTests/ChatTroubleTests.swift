@@ -46,6 +46,28 @@ import Testing
         }
     }
 
+    /// The first is still on its way when the server lists it, or the server gives no ids: a refusal decides alone.
+    @Test func aRefusedSendStaysUnsentWhateverIsListed() {
+        for givesID in [true, false] {
+            var t = ChatTimeline()
+            t.merge(page([message(5, .agent, "hi")]))
+            let first = t.begin("status"), second = t.begin("status")
+            t.merge(page([message(6, .me, "status")]))
+            t.fail(second, message: "busy", mayHaveArrived: false)
+            t.confirm(first, serverID: givesID ? 6 : nil)
+            t.merge(page([message(6, .me, "status"), message(7, .agent, "ok")]))
+            #expect(t.outgoing.map(\.id) == [second])
+        }
+        var t = ChatTimeline()   // a lost answer while the same words are still on their way: wait for theirs
+        t.merge(page([message(5, .agent, "hi")]))
+        let first = t.begin("status"), second = t.begin("status")
+        t.fail(second, message: "timeout")
+        t.merge(page([message(6, .me, "status")]))
+        t.confirm(first, serverID: 6)
+        t.merge(page([]))
+        #expect(t.outgoing.map(\.id) == [second])
+    }
+
     /// An old message with the same words is not the failed one.
     @Test func aFailedSendStaysWhenOnlyAnOlderMessageHasItsWords() {
         var t = ChatTimeline()
@@ -70,13 +92,22 @@ import Testing
         #expect(t.cursor == 7)
     }
 
-    @Test func clearDuringAReplyKeepsLaterMessagesHidden() {
+    @Test func clearDuringAReplyKeepsLaterMessagesHidden() throws {
         var t = ChatTimeline()
         let report = message(9, .agent, "report")
         t.merge(page([message(7, .me, "q"), message(8, .agent, "half", partial: true), report], busy: ["chat"]))
         t.clear()
         t.merge(page([message(8, .agent, "whole"), report, message(10, .agent, "new")]))
         #expect(t.messages.map(\.id) == [8, 10])
+
+        var clears = ChatClears()   // the app starts again
+        clears.set(t.clearedThrough, hidden: t.hidden, for: "lab")
+        let saved = try JSONDecoder().decode(ChatClears.self, from: JSONEncoder().encode(clears))
+        var again = ChatTimeline()
+        again.restore(clearedThrough: saved.mark(for: "lab"), hidden: saved.hidden(for: "lab"))
+        again.merge(page([message(8, .agent, "whole"), report, message(10, .agent, "new")]))
+        #expect(again.messages.map(\.id) == [8, 10])
+        #expect(try JSONDecoder().decode(ChatClears.self, from: Data(#"{"through":{"lab":3}}"#.utf8)).mark(for: "lab") == 3)
         t.unclear()
         t.merge(page([message(8, .agent, "whole"), report]))
         #expect(t.messages.map(\.id) == [8, 9])

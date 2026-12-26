@@ -131,7 +131,7 @@ The config is JSON. Keys that start with `_` are comments and are ignored. Unkno
 Checks never use an HTTP proxy from the environment.
 
 `status` is `problem` if any problem has severity `problem`, else `warning` if there are any, else `ok`. It is
-`unknown` until the first round is done. `/state` always answers at once with the last round.
+`unknown` until the first round is done and, while there are no problems, until every source has answered once. `/state` always answers at once with the last round.
 
 ## Cards from your own scripts
 

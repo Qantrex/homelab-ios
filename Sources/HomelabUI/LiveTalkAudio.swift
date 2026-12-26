@@ -296,8 +296,8 @@ final class LiveTalkSession {
     @ObservationIgnored private let listener = SpeechListener()
     @ObservationIgnored private let voice = SpeechVoice()
     @ObservationIgnored private var locale = Locale.current
-    /// Sends the words as a chat message; false = it failed.
-    @ObservationIgnored private var send: (String) async -> Bool = { _ in false }
+    /// Sends the words as a chat message; `ok` false = it failed; `id` is the message's, if the server says it.
+    @ObservationIgnored private var send: (String) async -> (ok: Bool, id: Int64?) = { _ in (false, nil) }
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var interruptions: Task<Void, Never>?
     @ObservationIgnored private var listening = false
@@ -316,7 +316,7 @@ final class LiveTalkSession {
     var serverVoice: Bool { voice.usedServer }
 
     func start(locale: Locale, speech: (@Sendable (String) async throws -> SpeechClip)?,
-               send: @escaping (String) async -> Bool) async {
+               send: @escaping (String) async -> (ok: Bool, id: Int64?)) async {
         guard !started else { return }
         self.locale = locale
         self.send = send
@@ -427,12 +427,14 @@ final class LiveTalkSession {
         talk.sent(after: chat.timeline.messages.last?.id ?? 0)
         note = nil
         Task {
-            guard await send(words) else {
+            let result = await send(words)
+            guard result.ok else {
                 note = String(localized: "Not sent. Say it again.")
                 talk.sendFailed()
                 sync()
                 return
             }
+            talk.accepted(words, id: result.id)
         }
     }
 

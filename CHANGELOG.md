@@ -11,12 +11,12 @@ Highlights:
 
 - Fixed, actions: Today and Actions show the new state as soon as the server sends it, not only after its slow lists
   (up to 10 s each); a tap on the Actions widget that had to wait more than a minute for the server asks before it runs;
-  an expired Approve button and a server's own 502 to 504 answer say what they are instead of blaming the public address.
+  an expired Approve button and a server's own 502 to 504 answer say what they are instead of blaming the public address. A full reset also clears the count of waiting shares.
 - Fixed, chat: a message whose answer got lost (timeout) is no longer called "Not sent" once the server lists it; a
   reply the server gave up no longer says "writing…" for ever; the live conversation no longer reads the whole history
   aloud when the chat had not loaded; Clear during a reply keeps later messages hidden; editing a failed message keeps
   what you had typed.
-- Fixed, old data: lock-screen status widgets show no green check for data over 2 h old and say its age; the Day widget says
+- Fixed, old data: the status line above the lock-screen clock says the age of data over 2 h old; the Day widget says
   "From yesterday"; a disruption goes when its trains have left; one failed read of a source no longer announces its
   problems a second time.
 - Fixed, sharing photos: a photo that can't be read stops the upload with a reason; it used to be left out of the PDF.

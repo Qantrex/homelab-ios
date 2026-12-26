@@ -954,7 +954,8 @@ def run_bounded(argv, env, timeout, cap=MAX_CHILD_OUTPUT):
             left = deadline - time.monotonic()
             if left <= 0:
                 raise subprocess.TimeoutExpired(argv, timeout)
-            ready, _, _ = select.select([fd], [], [], min(left, 0.5))
+            ended = proc.poll() is not None   # asked before the read: what it wrote until then is in the pipe
+            ready, _, _ = select.select([fd], [], [], 0 if ended else min(left, 0.5))
             if ready:
                 data = os.read(fd, 65536)
                 if not data:
@@ -964,8 +965,8 @@ def run_bounded(argv, env, timeout, cap=MAX_CHILD_OUTPUT):
                 if size > cap:
                     kill_group(proc)
                     break
-            elif proc.poll() is not None:
-                break   # it ended; a program it left running in the background still holds the pipe
+            elif ended:
+                break   # all is read; a program it left running in the background still holds the pipe
         proc.wait(timeout=max(deadline - time.monotonic(), 0.1))
     except BaseException:
         kill_group(proc)
@@ -1124,7 +1125,8 @@ class Chat:
                 if left <= 0:
                     publish(force=True)   # what it said so far stays in the chat
                     raise subprocess.TimeoutExpired(self.command, self.timeout)
-                ready, _, _ = select.select([fd], [], [], min(left, self.partial_interval))
+                ended = proc.poll() is not None   # asked before the read, as in run_bounded
+                ready, _, _ = select.select([fd], [], [], 0 if ended else min(left, self.partial_interval))
                 if ready:
                     data = os.read(fd, 65536)
                     if not data:
@@ -1135,8 +1137,8 @@ class Chat:
                         cut = True
                         kill_group(proc)
                         break
-                elif proc.poll() is not None:
-                    break   # it ended; a program it left running in the background still holds the pipe
+                elif ended:
+                    break   # all is read; a program it left running in the background still holds the pipe
                 publish()
             publish(force=True)
             proc.wait(timeout=max(deadline - time.monotonic(), 0.1))

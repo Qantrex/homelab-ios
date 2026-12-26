@@ -358,15 +358,24 @@ import FoundationNetworking
         talk.hear("is all fine")
         talk.sent(after: 0)
         let old = [message(1, .me, "is all fine"), message(2, .agent, "Old answer."), message(3, .me, "thanks"), message(4, .agent, "Sure.")]
-        _ = talk.update(messages: [], working: true)
+        #expect(talk.update(messages: old, working: false) == [])   // the first page, before the sent words are listed
+        talk.accepted("is all fine", id: 5)
+        #expect(talk.update(messages: old, working: true) == [])
         let said = talk.update(messages: old + [message(5, .me, "is all fine"), message(6, .agent, "All fine.")], working: false)
         #expect(said == ["All fine."])
+
+        var noID = LiveTalk()   // a server that gives no id: found by its words
+        noID.hear("is all fine")
+        noID.sent(after: 0)
+        noID.accepted("is all fine", id: nil)
+        #expect(noID.update(messages: old + [message(5, .me, "is all fine"), message(6, .agent, "All fine.")], working: false) == ["All fine."])
     }
 
     @Test func nothingIsReadUntilTheSentWordsAreListed() {
         var talk = LiveTalk()
         talk.hear("is all fine")
         talk.sent(after: 0)
+        talk.accepted("is all fine", id: nil)
         #expect(talk.update(messages: [message(1, .me, "old"), message(2, .agent, "Old answer.")], working: true) == [])
         #expect(talk.phase == .thinking)
     }

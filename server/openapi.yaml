@@ -148,6 +148,7 @@ paths:
                 properties:
                   text: { type: string }
         "403": { description: Unknown, forged or expired button. }
+        "500": { description: A denied proposal could not be removed; it is still open. }
   /services:
     get:
       summary: Web UIs of the homelab, for the launcher.

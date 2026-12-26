@@ -329,9 +329,7 @@ import Testing
 }
 
 @Suite struct OldWidgetDataTests {
-    @Test func oldStatusHasNoGreenCheckAndSaysItsAge() {
-        #expect(WidgetPolicy.shownStatus(.ok, stale: false) == .ok)
-        #expect(WidgetPolicy.shownStatus(.ok, stale: true) == .unknown)
+    @Test func oldStatusSaysItsAge() {
         #expect(WidgetPolicy.inlineStatus(headline: "All good", pending: 0, age: "3 min ago", stale: false) == "All good")
         #expect(WidgetPolicy.inlineStatus(headline: "All good", pending: 2, age: "3 h ago", stale: true) == "All good · 2 waiting · 3 h ago")
     }

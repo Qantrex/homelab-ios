@@ -122,9 +122,10 @@ let labURL = URL(string: "https://lab.example.ts.net")!
         let (m, server, storage, _) = makeModel()
         let lab = ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity)
         try m.save(lab, token: nil)
-        server.holdPath = "/api/v1/state"
+        server.holdPath = "/api/v1/actions"
         let refresh = Task { await m.refresh() }
-        try await server.waitForCalls("/api/v1/state")
+        try await server.waitForCalls("/api/v1/actions")
+        #expect(m.status[lab.id]?.snapshot != nil)
         m.remove(lab.id)
         server.release()
         await refresh.value

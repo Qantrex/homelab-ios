@@ -31,7 +31,7 @@ public struct ChatTimeline: Sendable, Equatable {
     /// Server ids known to be a certain send's: a failed send with the same words can't be that message.
     private var claimed: Set<Int64> = []
     /// Messages that were on screen at a clear but come after `clearedThrough`, which stays below a growing reply.
-    private var hidden: Set<Int64> = []
+    public private(set) var hidden: Set<Int64> = []
 
     public static let keep = 500
 
@@ -71,6 +71,7 @@ public struct ChatTimeline: Sendable, Equatable {
     /// newest hidden id, so only newer messages come in.
     public mutating func clear() {
         clearedThrough = cursor
+        hidden = hidden.filter { $0 > clearedThrough }
         hidden.formUnion(messages.filter { !$0.partial && $0.id > clearedThrough }.map(\.id))
         messages = []
         received = [:]
@@ -78,9 +79,10 @@ public struct ChatTimeline: Sendable, Equatable {
     }
 
     /// The mark of an earlier clear (from `ChatClears`), set after `reset` before the first load.
-    public mutating func restore(clearedThrough mark: Int64) {
+    public mutating func restore(clearedThrough mark: Int64, hidden: [Int64] = []) {
         clearedThrough = max(mark, 0)
-        messages.removeAll { $0.id <= clearedThrough }
+        self.hidden = Set(hidden)
+        messages.removeAll { $0.id <= clearedThrough || self.hidden.contains($0.id) }
     }
 
     /// Shows the cleared messages again: the next load starts from the beginning.
@@ -138,7 +140,9 @@ public struct ChatTimeline: Sendable, Equatable {
     /// The server lists a send that failed here: only its answer got lost on the way (a timeout, a dropped
     /// connection). Without a message loaded before the send it can't tell the new one from an old one.
     private func arrived(_ o: Outgoing) -> Bool {
-        guard let before = begunAfter[o.id], before > 0 else { return false }
+        guard let before = begunAfter[o.id], before > 0,
+              // The same words are still on their way: the listed message may be that one. Its answer tells.
+              !outgoing.contains(where: { $0.id != o.id && $0.state == .sending && $0.text == o.text }) else { return false }
         return messages.contains { $0.id > before && $0.from == .me && $0.text == o.text && !claimed.contains($0.id) }
     }
 
@@ -169,8 +173,10 @@ public struct ChatTimeline: Sendable, Equatable {
         }
     }
 
-    public mutating func fail(_ local: UUID, message: String) {
+    /// `mayHaveArrived`: false when the server surely didn't take it (`APIError.mayHaveRun`), so no listed message is it.
+    public mutating func fail(_ local: UUID, message: String, mayHaveArrived: Bool = true) {
         guard let i = outgoing.firstIndex(where: { $0.id == local }) else { return }
+        if !mayHaveArrived { begunAfter[local] = nil }
         outgoing[i].state = .failed(message)
         if arrived(outgoing[i]) { discard(local) }
     }
@@ -265,6 +271,8 @@ public struct ChatTimeline: Sendable, Equatable {
 /// another address or type starts with a full chat again. `chat-cleared.json`.
 public struct ChatClears: Codable, Sendable, Equatable {
     public var through: [String: Int64]
+    /// Messages after the mark that a clear hid too (`ChatTimeline.hidden`). Files from before it have none.
+    private var hidden: [String: [Int64]]?
 
     public init(through: [String: Int64] = [:]) {
         self.through = through
@@ -274,9 +282,14 @@ public struct ChatClears: Codable, Sendable, Equatable {
 
     public func mark(for target: String) -> Int64 { through[target] ?? 0 }
 
+    public func hidden(for target: String) -> [Int64] { hidden?[target] ?? [] }
+
     /// 0 removes the entry.
-    public mutating func set(_ mark: Int64, for target: String) {
+    public mutating func set(_ mark: Int64, hidden ids: Set<Int64> = [], for target: String) {
         through[target] = mark > 0 ? mark : nil
+        var all = hidden ?? [:]
+        all[target] = ids.isEmpty ? nil : ids.sorted()
+        hidden = all.isEmpty ? nil : all
     }
 }
 

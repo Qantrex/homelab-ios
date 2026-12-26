@@ -184,7 +184,7 @@ struct StatusView: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
 
-    private var status: OverallStatus { WidgetPolicy.shownStatus(entry.state?.status ?? .unknown, stale: entry.stale) }
+    private var status: OverallStatus { entry.state?.status ?? .unknown }
 
     var body: some View {
         switch family {
@@ -306,7 +306,8 @@ struct DayView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if let stop = focus, let line {
                     Text("\(stop.item.title ?? "") \(stop.item.value ?? "")").font(.headline).lineLimit(1)
-                    Text(detail(stop, line)).font(.caption).lineLimit(1).accessibilityLabel(Format.spoken(detail(stop, line)))
+                    let when = line.isStale ? dayTitle : detail(stop, line)
+                    Text(when).font(.caption).lineLimit(1).accessibilityLabel(Format.spoken(when))
                     Text(rest(line)).font(Typo.data(.caption2)).foregroundStyle(.secondary).lineLimit(1)
                 } else {
                     Text(dayTitle).font(.headline)

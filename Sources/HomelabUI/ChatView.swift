@@ -21,7 +21,8 @@ final class ChatModel {
         serverID = server?.target
         timeline.reset()
         if let target = server?.target {
-            timeline.restore(clearedThrough: (storage.read(ChatClears.self, ChatClears.fileName) ?? ChatClears()).mark(for: target))
+            let clears = storage.read(ChatClears.self, ChatClears.fileName) ?? ChatClears()
+            timeline.restore(clearedThrough: clears.mark(for: target), hidden: clears.hidden(for: target))
         }
         error = nil
         loadedOnce = false
@@ -47,7 +48,7 @@ final class ChatModel {
     private func saveMark(_ storage: Storage) {
         guard let serverID else { return }
         var clears = storage.read(ChatClears.self, ChatClears.fileName) ?? ChatClears()
-        clears.set(timeline.clearedThrough, for: serverID)
+        clears.set(timeline.clearedThrough, hidden: timeline.hidden, for: serverID)
         try? storage.write(clears, ChatClears.fileName)
     }
 
@@ -72,24 +73,24 @@ final class ChatModel {
         loadedOnce = true
     }
 
-    /// `voice`: said in a live conversation (the server may answer the way it wants to be heard). False when the
-    /// message didn't go out (it stays in the chat as "Not sent").
+    /// `voice`: said in a live conversation (the server may answer the way it wants to be heard). `ok` is false
+    /// when the message didn't go out (it stays in the chat as "Not sent"); `id` is the server's, if it says one.
     @discardableResult
-    func send(_ text: String, voice: Bool = false, api: any CompanionAPI, host: String) async -> Bool {
+    func send(_ text: String, voice: Bool = false, api: any CompanionAPI, host: String) async -> (ok: Bool, id: Int64?) {
         let sid = serverID
         let local = timeline.begin(text)
         do {
             let id = try await (voice ? api.send(text, voice: true) : api.send(text))
-            guard sid == serverID else { return false }
+            guard sid == serverID else { return (false, nil) }
             timeline.confirm(local, serverID: id)
             kick += 1   // restarts the poll loop: it loads at once and then polls fast while the agent works
-            return true
+            return (true, id)
         } catch {
-            guard sid == serverID else { return false }
+            guard sid == serverID else { return (false, nil) }
             let e = APIError.from(error, host: host)
-            timeline.fail(local, message: e.message)
+            timeline.fail(local, message: e.message, mayHaveArrived: e.mayHaveRun)
             if e.mayHaveRun { kick += 1 }   // it may have arrived: look now, before it is sent a second time
-            return false
+            return (false, nil)
         }
     }
 

@@ -278,6 +278,8 @@ public struct LiveTalk: Sendable, Equatable {
     private var sentAt: Date?
     /// Messages after this id are the reply to what was sent.
     private var mark: Int64?
+    /// The server took the words (`accepted`).
+    private var taken = false
     private var feed = SpeechFeed()
     /// The reply is complete and all of it was handed to the voice.
     private var replyDone = false
@@ -320,12 +322,21 @@ public struct LiveTalk: Sendable, Equatable {
         heard = ""
         heardAt = nil
         mark = after
+        taken = false
         sentAt = now
         feed = SpeechFeed()
         reply = ""
         replyDone = false
         needsApproval = false
         phase = .thinking
+    }
+
+    /// The server took `words`; `id` is their message, if it says one. Needed when the chat was not loaded at `sent`
+    /// (mark 0): only then is it known where the reply starts.
+    public mutating func accepted(_ words: String, id: Int64?) {
+        guard words == said.prefix(CompanionClient.maxMessageLength), mark == 0 else { return }
+        taken = true
+        if let id { mark = id }
     }
 
     /// Sending failed (after `sent`): the owner's words stay on screen as `said` and the microphone opens again.
@@ -340,9 +351,10 @@ public struct LiveTalk: Sendable, Equatable {
     public mutating func update(messages: [ChatMessage], working: Bool, now: Date = Date()) -> [String] {
         guard phase == .thinking || phase == .speaking, !replyDone, let mark else { return [] }
         // Mark 0: the chat was not loaded when the words went out, so all of its history comes after the mark. The
-        // reply then starts at the newest message with these words; until that is listed there is none.
+        // reply then starts at the sent message (`accepted`); from a server that gives no id, at the newest one with
+        // these words. Until that is known there is none.
         let words = said.prefix(CompanionClient.maxMessageLength)
-        let start = mark > 0 ? mark : messages.last { $0.from == .me && $0.text == words }?.id ?? .max
+        let start = mark > 0 ? mark : (taken ? messages.last { $0.from == .me && $0.text == words }?.id : nil) ?? .max
         let answers = messages.filter { $0.from == .agent && $0.id > start && !$0.isReport }
         guard !answers.isEmpty else {
             // Nothing came and nothing is on its way.
