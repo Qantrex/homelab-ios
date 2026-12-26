@@ -9,6 +9,20 @@ use needs a license from the author). Earlier versions were MIT and stay MIT.
 
 Highlights:
 
+- Fixed, actions: Today and Actions show the new state as soon as the server sends it, not only after its slow lists
+  (up to 10 s each); a tap on the Actions widget that had to wait more than a minute for the server asks before it runs;
+  an expired Approve button and a server's own 502 to 504 answer say what they are instead of blaming the public address.
+- Fixed, chat: a message whose answer got lost (timeout) is no longer called "Not sent" once the server lists it; a
+  reply the server gave up no longer says "writing…" for ever; the live conversation no longer reads the whole history
+  aloud when the chat had not loaded; Clear during a reply keeps later messages hidden; editing a failed message keeps
+  what you had typed.
+- Fixed, old data: lock-screen status widgets show no green check for data over 2 h old and say its age; the Day widget says
+  "From yesterday"; a disruption goes when its trains have left; one failed read of a source no longer announces its
+  problems a second time.
+- Fixed, sharing photos: a photo that can't be read stops the upload with a reason; it used to be left out of the PDF.
+- Reference server, fixed: a timed-out chat reply keeps what was written; a question cut off by a restart gets an answer; a
+  script that leaves a program running is done when it exits; the status is `unknown` until every source has answered
+  once; a Deny that can't remove the proposal is an error.
 - Reference server: a chat command or an approved action now runs in its own process group, which is killed as a whole on a timeout, and its output is capped at 256 KB (a command that prints endlessly is ended).
 - Test section: actions your server marks as tests (`"test": true`, for example playing the spoken morning message,
   running the wake-up or a speaker line) leave the Start tiles and show under Test on the Actions tab. Settings →

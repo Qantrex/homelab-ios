@@ -62,7 +62,7 @@ Columns: **Needs** = server features (`features` in `GET /api/v1/info`), **Tests
 | Feature | Status | Needs | Tests | Phone | Docs |
 |---|---|---|---|---|---|
 | [Scan a document to Paperless](#scan) | shipped | `documents` | 4 | SC1, SC2, SC3, SC5 | 3 |
-| [Share extension "Homelab"](#share-extension) | shipped | `share`, `documents` | 3 | SC6, SC7, SC8, SC9, SC10, SC13, SC14 | 3 |
+| [Share extension "Homelab"](#share-extension) | shipped | `share`, `documents` | 4 | SC6, SC7, SC8, SC9, SC10, SC13, SC14 | 3 |
 | [Outbox (send later)](#outbox) | shipped | `documents`, `share` | 3 | SC11, SC12 | 2 |
 
 ### Find (1)
@@ -92,10 +92,10 @@ Columns: **Needs** = server features (`features` in `GET /api/v1/info`), **Tests
 
 | Feature | Status | Needs | Tests | Phone | Docs |
 |---|---|---|---|---|---|
-| [Chat with the homelab agent](#chat) | shipped | `chat` | 10 | **C1**, **C2**, C3, C4, C6, **C7**, **C8** | 3 |
+| [Chat with the homelab agent](#chat) | shipped | `chat` | 11 | **C1**, **C2**, C3, C4, C6, **C7**, **C8** | 3 |
 | [Slash commands and Clear](#chat-commands) | shipped | `chat` | 2 | C5, C5b | 1 |
 | [Proposals and cards in chat bubbles](#chat-proposals-cards) | shipped | `chat`, `actions` | 4 | C9, C10 | 1 |
-| [Live conversation](#chat-live) | partial (?) | `chat` | 6 | C11, C12, C13, C15 | 1 |
+| [Live conversation](#chat-live) | partial (?) | `chat` | 7 | C11, C12, C13, C15 | 1 |
 | [The server's own voice](#chat-live-voice) | partial (?) | `chat`, `speech` | 3 | C14 | 1 |
 
 ### Home (4)
@@ -112,9 +112,9 @@ Columns: **Needs** = server features (`features` in `GET /api/v1/info`), **Tests
 | Feature | Status | Needs | Tests | Phone | Docs |
 |---|---|---|---|---|---|
 | [Widget: Homelab status](#widget-status) | shipped (?) | `status` | 1 | **W1**, **W4**, **W5** | 2 |
-| [Widget: Homelab day](#widget-day) | shipped | `cards` | 4 | W7, W7b | 1 |
+| [Widget: Homelab day](#widget-day) | shipped | `cards` | 5 | W7, W7b | 1 |
 | [Widget: Homelab hosts](#widget-hosts) | shipped | `hosts` | 2 | W2, W3 | 1 |
-| [Widget: Departures (departures card)](#widget-departures) | shipped | `cards` | 5 | W8 | 2 |
+| [Widget: Departures (departures card)](#widget-departures) | shipped | `cards` | 6 | W8 | 2 |
 | [Widget: Deadlines](#widget-deadlines) | shipped | `cards` | 2 | W9 | 2 |
 | [Widget: To-dos](#widget-todos) | shipped | `cards` | 1 | W10 | 2 |
 | [Widget: Actions](#widget-actions) | shipped (?) | `run-actions` | 1 | W13, W14, W15 | 2 |
@@ -126,7 +126,7 @@ Columns: **Needs** = server features (`features` in `GET /api/v1/info`), **Tests
 | Feature | Status | Needs | Tests | Phone | Docs |
 |---|---|---|---|---|---|
 | [Background refresh](#background-refresh) | shipped (?) | – | 1 | **B1**, **B3** | 2 |
-| [Local notifications for new problems and actions](#notifications) | shipped | `status`, `actions` | 3 | B2, **B4**, B5, **B6** | 2 |
+| [Local notifications for new problems and actions](#notifications) | shipped | `status`, `actions` | 4 | B2, **B4**, B5, **B6** | 2 |
 | [Quiet hours for notifications](#quiet-hours) | partial | – | 4 | B12, B13 | 3 |
 | [Approve and Deny on the notification](#notification-actions) | shipped | `actions` | 1 | B7, B8, B9, B10, B11 | 2 |
 
@@ -819,7 +819,7 @@ The iOS share sheet sends a link (a willhaben ad gets a price check, other links
 |---|---|
 | Server | `share`, `documents`, `POST /share`, `POST /documents` |
 | Sources | [ShareViewController.swift](../Sources/HomelabShare/ShareViewController.swift), [ShareView.swift](../Sources/HomelabShare/ShareView.swift), [ShareLoader.swift](../Sources/HomelabShare/ShareLoader.swift), [Share.swift](../Sources/HomelabKit/Share.swift) |
-| Tests | `ShareRouterTests`, `ShareSenderTests`, `ShareRequestTests` |
+| Tests | `ShareRouterTests`, `SharedPhotoTests`, `ShareSenderTests`, `ShareRequestTests` |
 | Phone (DeviceTest.md) | SC6, SC7, SC8, SC9, SC10, SC13, SC14 |
 | Docs | [docs/API.md#documents-and-shares-documents-share](API.md#documents-and-shares-documents-share), [docs/SECURITY.md#what-the-app-does](SECURITY.md#what-the-app-does), [docs/ADAPTING.md#the-modules](ADAPTING.md#the-modules) |
 | Depends on | [share-extension-target](#dep-share-extension-target), [app-group](#app-group), [outbox](#outbox), [willhaben](#dep-willhaben), [agent-chat](#dep-agent-chat) |
@@ -992,7 +992,7 @@ Chat with the agent: messages show at once, "Working…" while it runs, report t
 | Server | `chat`, `GET /messages`, `POST /messages`, `messages[]`, `busy[]` |
 | Sources | [ChatTimeline.swift](../Sources/HomelabKit/ChatTimeline.swift), [ChatView.swift](../Sources/HomelabUI/ChatView.swift) |
 | Fixtures | [messages.json](../Sources/HomelabKit/Fixtures/messages.json), [messages-demo.json](../Sources/HomelabKit/Fixtures/messages-demo.json) |
-| Tests | `ChatTimelineTests`, `ChatLayoutTests`, `ChatConfirmTests`, `ChatWorkingTimeoutTests`, `ChatStreamingTests`, `IntegrationTests/chatRoundTrip`, `CompanionClientTests/messagesUseTheCursor`, `CompanionClientTests/sendPostsJSON`, `CompanionClientTests/sendValidatesLocally`, `FixtureDecoding/messagesSortAndSkipBadOnes` |
+| Tests | `ChatTimelineTests`, `ChatTroubleTests`, `ChatLayoutTests`, `ChatConfirmTests`, `ChatWorkingTimeoutTests`, `ChatStreamingTests`, `IntegrationTests/chatRoundTrip`, `CompanionClientTests/messagesUseTheCursor`, `CompanionClientTests/sendPostsJSON`, `CompanionClientTests/sendValidatesLocally`, `FixtureDecoding/messagesSortAndSkipBadOnes` |
 | Phone (DeviceTest.md) | **C1**, **C2**, C3, C4, C6, **C7**, **C8** |
 | CI screenshots | `demo-chat-light`, `demo-chat-dark`, `live-chat` |
 | Docs | [README.md#what-it-does](../README.md#what-it-does), [docs/ADAPTING.md#the-modules](ADAPTING.md#the-modules), [docs/REFERENCE_SERVER.md#chat-opt-in](REFERENCE_SERVER.md#chat-opt-in) |
@@ -1042,7 +1042,7 @@ Talk with the agent: while the chat's field is empty the send circle is a wavefo
 |---|---|
 | Server | `chat`, `POST /messages`, `voice (POST /messages)` |
 | Sources | [LiveTalk.swift](../Sources/HomelabKit/LiveTalk.swift), [LiveTalkAudio.swift](../Sources/HomelabUI/LiveTalkAudio.swift), [LiveTalkView.swift](../Sources/HomelabUI/LiveTalkView.swift), [ChatView.swift#LiveTalkView](../Sources/HomelabUI/ChatView.swift) |
-| Tests | `SpokenTextTests`, `SoundMarkTests`, `SpeechFeedTests`, `LiveTalkTests`, `HeardTextTests`, `SpeechClientTests` |
+| Tests | `SpokenTextTests`, `SoundMarkTests`, `SpeechFeedTests`, `LiveTalkTests`, `LiveTalkUnloadedChatTests`, `HeardTextTests`, `SpeechClientTests` |
 | Phone (DeviceTest.md) | C11, C12, C13, C15 |
 | Docs | [docs/API.md#live-conversation-voice-speech](API.md#live-conversation-voice-speech) |
 | Settings | Settings → Advanced → Chat → Live conversation (the language it listens in) |
@@ -1168,7 +1168,7 @@ Small, medium and lock screen: the day line, the next stop big with its countdow
 |---|---|
 | Server | `cards` |
 | Sources | [HomelabWidget.swift#DayWidget](../Sources/HomelabWidget/HomelabWidget.swift), [DayLine.swift#DayLineAcross](../Sources/HomelabDesign/DayLine.swift) |
-| Tests | `DayTimelineTests/widgetRedraws`, `DayTimelineTests/tomorrowWidgetRedraws`, `DayTimelineTests/tomorrowCountdownIsWholeHoursInWidgets`, `DayTimelineTests/plainDayForTheWidgetHeader` |
+| Tests | `DayTimelineTests/widgetRedraws`, `DayTimelineTests/tomorrowWidgetRedraws`, `DayTimelineTests/tomorrowCountdownIsWholeHoursInWidgets`, `DayTimelineTests/plainDayForTheWidgetHeader`, `OldWidgetDataTests` |
 | Phone (DeviceTest.md) | W7, W7b |
 | Docs | [README.md#what-it-does](../README.md#what-it-does) |
 | Widgets | `DayWidget` |
@@ -1203,7 +1203,7 @@ The next trains from your stop with delays (gold "+3") and disruptions, from the
 | Server | `cards`, `GET /state`, `card id "departures", style departures` |
 | Sources | [Departures.swift](../Sources/HomelabKit/Departures.swift), [DeparturesWidget.swift](../Sources/HomelabWidget/DeparturesWidget.swift), [Cards.swift#CardView](../Sources/HomelabUI/Cards.swift) |
 | Fixtures | [state-departures.json](../Sources/HomelabKit/Fixtures/state-departures.json) |
-| Tests | `GlanceTests/departuresFixtureDecodes`, `GlanceTests/boardGroupsInTheServersOrder`, `GlanceTests/boardDropsPastTrainsAndEmptyDirections`, `GlanceTests/plannedAndNoteParsing`, `GlanceTests/timelineEntriesAtEachDeparture` |
+| Tests | `GlanceTests/departuresFixtureDecodes`, `GlanceTests/boardGroupsInTheServersOrder`, `GlanceTests/boardDropsPastTrainsAndEmptyDirections`, `GlanceTests/plannedAndNoteParsing`, `GlanceTests/timelineEntriesAtEachDeparture`, `OldDepartureTests` |
 | Phone (DeviceTest.md) | W8 |
 | Docs | [README.md#what-it-does](../README.md#what-it-does), [docs/ADAPTING.md#the-modules](ADAPTING.md#the-modules) |
 | Widgets | `DeparturesWidget` |
@@ -1325,7 +1325,7 @@ Optional, off by default: one notification per new problem or new action to appr
 |---|---|
 | Server | `status`, `actions` |
 | Sources | [Alerts.swift](../Sources/HomelabKit/Alerts.swift), [Background.swift#Notifier](../Sources/HomelabUI/Background.swift), [SettingsView.swift#notifyBinding](../Sources/HomelabUI/SettingsView.swift) |
-| Tests | `AlertTrackerTests`, `ReviewFixTests/alertsLearnAgainForAnotherServer`, `VoiceTests/alertsCarryTheirMoment` |
+| Tests | `AlertTrackerTests`, `SourceFailureAlertTests`, `ReviewFixTests/alertsLearnAgainForAnotherServer`, `VoiceTests/alertsCarryTheirMoment` |
 | Phone (DeviceTest.md) | B2, **B4**, B5, **B6** |
 | Docs | [docs/SECURITY.md#what-the-app-does](SECURITY.md#what-the-app-does), [docs/ADAPTING.md#the-modules](ADAPTING.md#the-modules) |
 | Settings | Settings → Notifications → "New problems", "New actions to approve" |
