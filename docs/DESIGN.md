@@ -131,7 +131,7 @@ HIG Branding: "Use your brand's unique voice and tone", "branding always defers 
   a symbol plus words ("Delay +3 min" with a clock badge, "Disruption" with a triangle), never colour alone. Gold is
   an addition on the home screen and in the Live Activity.
 - Data over 2 h old: the status circle shows a question mark (it has no room for an age); the other status widgets keep
-  the last status and say its age.
+  the last headline and say its age.
 - The data font (`Typo.data`, fixed-width digits) only for times and numbers; titles and directions stay in the
   normal font. No SF Mono in widgets.
 - The Live Activity is true black with white text; its countdown runs by itself (`Text(timerInterval:)`).

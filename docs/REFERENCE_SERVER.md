@@ -122,7 +122,7 @@ The config is JSON. Keys that start with `_` are comments and are ignored. Unkno
 | `actions` | `{}` | Action name → argv list, e.g. `["systemctl", "restart", "--", "{arg}"]` |
 | `action_timeout` | `110` | Seconds an action may run |
 | `chat_command` | none | argv list. Turns on `chat` |
-| `chat_timeout` | `120` | Seconds the chat command may run |
+| `chat_timeout` | `120` | Seconds the chat command may run. A program that it (or an action) leaves running must send its output elsewhere (`>/dev/null 2>&1`): it can't print once the command has ended |
 | `state_dir` | `~/.local/state/homelab-companion` | Chat history (`messages.jsonl`, last 1000) |
 | `sources[]` | none | Homelab Bridge sources: other services' APIs as problems, hosts, cards and services. See [Sources](#sources) |
 | `homepage` | none | `{"file": "/path/services.yaml"}`: Homepage's services as launcher entries, its Kuma, Gatus, Proxmox, Pi-hole (v6), AdGuard, Sonarr, Radarr, qBittorrent and Minecraft widgets as sources (never with actions). Needs PyYAML. See [SERVER-SETUP.md → Import from Homepage](SERVER-SETUP.md#import-from-homepage) |

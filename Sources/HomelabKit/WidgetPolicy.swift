@@ -26,6 +26,13 @@ public enum WidgetPolicy {
         return new.fetched > current.fetched
     }
 
+    /// When a status widget redraws: now, and at the moment its data becomes old. Without the second one it would
+    /// look current until iOS reloads the widget, which can take an hour.
+    public static func statusDates(fetched: Date?, now: Date) -> [Date] {
+        guard let old = fetched?.addingTimeInterval(Snapshot.widgetStaleAfter + 1), old > now else { return [now] }
+        return [now, old]
+    }
+
     /// The status the lock-screen circle draws: it has no room for an age, so old data is a question mark.
     public static func circleStatus(_ status: OverallStatus, stale: Bool) -> OverallStatus {
         stale ? .unknown : status

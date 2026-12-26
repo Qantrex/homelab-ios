@@ -341,6 +341,15 @@ import Testing
         }
     }
 
+    @Test func theStatusRedrawsWhenItsDataBecomesOld() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let snap = Snapshot(serverID: UUID(), serverName: "lab", state: HomelabState(), fetched: now.addingTimeInterval(-600))
+        let dates = WidgetPolicy.statusDates(fetched: snap.fetched, now: now)
+        #expect(dates.map { snap.isStaleForWidget(now: $0) } == [false, true])
+        #expect(WidgetPolicy.statusDates(fetched: now.addingTimeInterval(-3 * 3600), now: now) == [now])
+        #expect(WidgetPolicy.statusDates(fetched: nil, now: now) == [now])
+    }
+
     @Test func aDayFromYesterdayIsNotCalledToday() {
         var card = Card(id: "today", title: "Today", style: .metrics, text: nil, items: [Card.Item(title: "Leave", value: "06:20")])
         card.date = "2026-11-07"

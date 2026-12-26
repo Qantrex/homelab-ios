@@ -80,7 +80,7 @@ struct Provider: TimelineProvider {
             let dates: [Date]
             switch follows {
             case .none:
-                dates = [now]
+                dates = WidgetPolicy.statusDates(fetched: snap?.fetched, now: now)
             case .day:
                 dates = DayTimeline.redrawDates(card: redacted ? nil : snap?.state.dayCard, now: now)
             case .departures:
