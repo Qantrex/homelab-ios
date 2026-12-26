@@ -132,7 +132,7 @@ public enum TodayFold {
     // MARK: One-line cards
 
     /// An unknown card as one line: a `list` card with 1…3 short, plain items (no link, action, progress, cancellation
-    /// or tint) and no header action: "Minecraft: Vicky playing". By the card's shape, not its id; the cards that
+    /// or tint) and no header action: "Minecraft: Sam playing". By the card's shape, not its id; the cards that
     /// have their own look (parcels, lessons) and the tile kinds never. Nil: draw the card.
     public static func oneLine(_ card: Card) -> String? {
         guard card.style == .list, card.place == .today, card.action == nil, tileKind(card) == nil,

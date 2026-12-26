@@ -80,7 +80,7 @@ struct FoldedText: View {
     }
 }
 
-/// A card that is one line ("Minecraft: Vicky playing"): grey text with the card's icon, no panel, never expands.
+/// A card that is one line ("Minecraft: Sam playing"): grey text with the card's icon, no panel, never expands.
 struct OneLineCard: View {
     let card: Card
     let text: String

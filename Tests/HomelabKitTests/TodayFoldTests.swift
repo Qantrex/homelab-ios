@@ -164,9 +164,9 @@ import Testing
 
     @Test func shortListCardsBecomeOneLineByShape() {
         let playing = Card(id: "anything", title: "Minecraft", icon: "gamecontroller", style: .list, items: [
-            .init(title: "Vicky", subtitle: "playing"), .init(title: "Alex", subtitle: "playing")])
-        #expect(TodayFold.oneLine(playing) == "Minecraft: Vicky playing, Alex playing")
-        #expect(TodayFold.oneLine(Card(id: "g", title: "Game", style: .list, items: [.init(title: "Vicky")])) == "Game: Vicky")
+            .init(title: "Sam", subtitle: "playing"), .init(title: "Alex", subtitle: "playing")])
+        #expect(TodayFold.oneLine(playing) == "Minecraft: Sam playing, Alex playing")
+        #expect(TodayFold.oneLine(Card(id: "g", title: "Game", style: .list, items: [.init(title: "Sam")])) == "Game: Sam")
         // Four items, a link, an action, a progress, a long title, a tint, a header action, or Lab: a card.
         let four = Card(id: "g", title: "G", style: .list, items: (0..<4).map { .init(title: "P\($0)") })
         #expect(TodayFold.oneLine(four) == nil)
@@ -187,7 +187,7 @@ import Testing
         let cards = [
             Card(id: "today", style: .metrics), Card(id: "weather", subtitle: "Sunny, 5 °C now", style: .metrics),
             Card(id: "grades", style: .list, items: [.init(title: "T", subtitle: "Maths", value: "85 %")]),
-            Card(id: "mc", title: "Minecraft", style: .list, items: [.init(title: "Vicky", subtitle: "playing")]),
+            Card(id: "mc", title: "Minecraft", style: .list, items: [.init(title: "Sam", subtitle: "playing")]),
             Card(id: "recent", style: .list, items: [.init(title: "A")]),
             Card(id: "departures", style: .departures),
             Card(id: "todos", style: .checklist, items: [.init(title: "x")]),
@@ -197,7 +197,7 @@ import Testing
         #expect(plan.tileCards.map(\.id) == ["recent", "grades"])      // the tile order: downloads, grades
         #expect(plan.departures == cards[5])                              // never a block of its own
         #expect(plan.blocks.count == 2)
-        #expect(plan.blocks[0] == .line(cards[3], "Minecraft: Vicky playing"))
+        #expect(plan.blocks[0] == .line(cards[3], "Minecraft: Sam playing"))
         #expect(plan.blocks[1] == .card(cards[6]))
     }
 

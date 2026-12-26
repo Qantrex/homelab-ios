@@ -122,7 +122,7 @@ import Testing
 
     @Test func hyperdetailDrawsEveryCardAndOpensTheTiles() {
         let weather = Card(id: "weather", title: "Weather", subtitle: "Cloudy, 7 °C", style: .text)
-        let short = Card(id: "minecraft", title: "Minecraft", style: .list, items: [.init(title: "Vicky", subtitle: "playing")])
+        let short = Card(id: "minecraft", title: "Minecraft", style: .list, items: [.init(title: "Sam", subtitle: "playing")])
         let downloads = Card(id: "downloads", style: .list, items: Self.items(3))
         let departures = Card(id: "departures", title: "U6", style: .departures)
         let std = TodayFold.plan([weather, short, downloads, departures], dayCardID: nil)
