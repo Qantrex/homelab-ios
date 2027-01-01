@@ -695,13 +695,15 @@ name = "Service launcher (web UIs)"
 area = "Lab"
 status = "shipped"
 since = "2026-11-04"
-summary = "Your web UIs, grouped, at the end of Lab; a tap opens Safari."
+summary = "Your web UIs on the Links screen (a Links tile on Actions, `homelab://links`): one panel per group, a search field, a tap opens Safari. The same rows stand at the end of Lab. The list is the server's and is read again each time the screen opens, so a new link needs no new build. A link with `runs_on` (a PC that is often off) is asked whether it answers, and says \"PC is off\" when it doesn't."
 server_features = ["services"]
 endpoints = ["GET /services"]
-sources = ["Sources/HomelabUI/LabView.swift#ServicesSection"]
+sources = ["Sources/HomelabKit/Links.swift", "Sources/HomelabUI/LinksView.swift"]
 fixtures = ["Sources/HomelabKit/Fixtures/services.json"]
-tests = ["CompanionClientTests/services", "IntegrationTests/services", "FixtureDecoding/servicesAcceptBareArray"]
-device_tests = ["O13"]
+tests = ["CompanionClientTests/services", "IntegrationTests/services", "FixtureDecoding/servicesAcceptBareArray", "LinksTests"]
+device_tests = ["O13", "O13b", "O13c"]
+links = ["homelab://links"]
+launch_args = ["-HomelabLinks"]
 docs = ["docs/ADAPTING.md#the-modules", "docs/API.md#endpoints"]
 
 # ==================================================================================================== Chat

@@ -86,7 +86,7 @@ Columns: **Needs** = server features (`features` in `GET /api/v1/info`), **Tests
 | [Lab in Minimal (one screen)](#lab-compact) | shipped | – | 1 | O18 | 1 |
 | [Host details and 24 h history](#host-detail) | shipped | `hosts` | 1 | **O4**, O5 | 1 |
 | [Containers with Restart](#container-restart) | shipped | `hosts`, `run-actions` | 7 | O6, O7 | 2 |
-| [Service launcher (web UIs)](#service-launcher) | shipped | `services` | 3 | O13 | 2 |
+| [Service launcher (web UIs)](#service-launcher) | shipped | `services` | 4 | O13, O13b, O13c | 2 |
 
 ### Chat (5)
 
@@ -253,6 +253,7 @@ Read from the code by `scripts/features`; every entry must belong to a feature.
 | `homelab://` links (`AppModel.open`) | `deals` | [deals](#deals) |
 | `homelab://` links (`AppModel.open`) | `home` | [home-tiles](#home-tiles) |
 | `homelab://` links (`AppModel.open`) | `lab` | [lab-hosts](#lab-hosts), [host-detail](#host-detail), [deep-links](#deep-links) |
+| `homelab://` links (`AppModel.open`) | `links` | [service-launcher](#service-launcher) |
 | `homelab://` links (`AppModel.open`) | `overview` | [lab-hosts](#lab-hosts) |
 | `homelab://` links (`AppModel.open`) | `scan` | [scan](#scan) |
 | `homelab://` links (`AppModel.open`) | `search` | [find](#find) |
@@ -265,6 +266,7 @@ Read from the code by `scripts/features`; every entry must belong to a feature.
 | Launch arguments (`LaunchArguments`) | `-HomelabDensity` | [today-layout](#today-layout) |
 | Launch arguments (`LaunchArguments`) | `-HomelabFirstRun` | [first-run](#first-run) |
 | Launch arguments (`LaunchArguments`) | `-HomelabHost` | [host-detail](#host-detail) |
+| Launch arguments (`LaunchArguments`) | `-HomelabLinks` | [service-launcher](#service-launcher) |
 | Launch arguments (`LaunchArguments`) | `-HomelabPersonality` | [personality](#personality) |
 | Launch arguments (`LaunchArguments`) | `-HomelabPins` | [home-tiles](#home-tiles) |
 | Launch arguments (`LaunchArguments`) | `-HomelabResetState` | [launch-arguments](#launch-arguments), [reset-everything](#reset-everything) |
@@ -970,16 +972,18 @@ A host's containers, problems first (exited, dead, unhealthy in love, restarting
 
 **Service launcher (web UIs)** · Lab · shipped · since 2026-11-04
 
-Your web UIs, grouped, at the end of Lab; a tap opens Safari.
+Your web UIs on the Links screen (a Links tile on Actions, `homelab://links`): one panel per group, a search field, a tap opens Safari. The same rows stand at the end of Lab. The list is the server's and is read again each time the screen opens, so a new link needs no new build. A link with `runs_on` (a PC that is often off) is asked whether it answers, and says "PC is off" when it doesn't.
 
 | | |
 |---|---|
 | Server | `services`, `GET /services` |
-| Sources | [LabView.swift#ServicesSection](../Sources/HomelabUI/LabView.swift) |
+| Sources | [Links.swift](../Sources/HomelabKit/Links.swift), [LinksView.swift](../Sources/HomelabUI/LinksView.swift) |
 | Fixtures | [services.json](../Sources/HomelabKit/Fixtures/services.json) |
-| Tests | `CompanionClientTests/services`, `IntegrationTests/services`, `FixtureDecoding/servicesAcceptBareArray` |
-| Phone (DeviceTest.md) | O13 |
+| Tests | `CompanionClientTests/services`, `IntegrationTests/services`, `FixtureDecoding/servicesAcceptBareArray`, `LinksTests` |
+| Phone (DeviceTest.md) | O13, O13b, O13c |
 | Docs | [docs/ADAPTING.md#the-modules](ADAPTING.md#the-modules), [docs/API.md#endpoints](API.md#endpoints) |
+| Links | `homelab://links` |
+| Launch arguments | `-HomelabLinks` |
 
 ### chat
 

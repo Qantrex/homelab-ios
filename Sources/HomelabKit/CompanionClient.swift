@@ -16,6 +16,8 @@ public protocol CompanionAPI: Sendable {
     func speech(_ text: String) async throws -> SpeechClip
     func press(_ button: String) async throws -> String
     func services() async throws -> [Service]
+    /// Whether a link's own address answers (links with `runs_on` only). Nil = can't tell.
+    func linkState(_ url: URL) async -> LinkState?
     /// Actions the app may start (feature `run-actions`).
     func actions() async throws -> [ActionSpec]
     /// Starts one now. The server checks the argument and payload again.
@@ -40,6 +42,7 @@ public extension CompanionAPI {
     /// Servers and fakes without a voice: a spoken message is a message, and there is no speech.
     func send(_ text: String, voice: Bool) async throws -> Int64? { try await send(text) }
     func speech(_ text: String) async throws -> SpeechClip { throw APIError.notFound }
+    func linkState(_ url: URL) async -> LinkState? { nil }
 }
 
 public struct CompanionClient: CompanionAPI {
@@ -135,6 +138,17 @@ public struct CompanionClient: CompanionAPI {
     public func services() async throws -> [Service] {
         let list: ServiceList = try await get("services", timeout: 10)
         return list.services
+    }
+
+    /// Goes straight to the link's address, without this server's token or public route: it is another program.
+    public func linkState(_ url: URL) async -> LinkState? {
+        var r = URLRequest(url: url, timeoutInterval: 6)
+        r.httpMethod = "HEAD"
+        do {
+            return LinkState(status: try await transport.send(r, maxBytes: 64 * 1024).1.statusCode)
+        } catch {
+            return LinkState(failure: error)
+        }
     }
 
     public func actions() async throws -> [ActionSpec] {

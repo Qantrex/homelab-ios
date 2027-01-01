@@ -17,6 +17,8 @@
 #   30-35  first run (reset first): the welcome, and Found with "Start with" over the demo (-HomelabFirstRun), in light,
 #          dark and accessibility-XL text
 #   36-37  demo Today with show rules (Deals, Cards, Last report in the evenings) at 14:00 (hidden) and 19:00 (shown)
+#   38-40  the Links screen over the demo (-HomelabLinks), one link's PC switched off, in light, dark and
+#          accessibility-XL text
 # Exits 0 when the core shots (01-05, demo light) worked; every other failed shot is reported, not fatal.
 #
 # --matrix (docs/CI.md "Screenshot matrix"): no fixture server, only demo scenes. Scenes demo, ha-only, bridge, problem, minimal
@@ -432,6 +434,15 @@ xcrun simctl ui "$dev" content_size large || true
 RULES=(-HomelabRules "deals=evenings,cards=evenings,report=evenings")
 scene demo-rule-hidden "${FRESH_DEMO[@]}" "${RULES[@]}" -HomelabTab today -HomelabTime 14:00
 scene demo-rule-shown "${FRESH_DEMO[@]}" "${RULES[@]}" -HomelabTab today -HomelabTime 19:00
+
+# 38-40: the Links screen; the demo's "3D viewer" runs on a PC that is off
+scene demo-links-light "${FRESH_DEMO[@]}" -HomelabLinks YES
+xcrun simctl ui "$dev" appearance dark || true
+scene demo-links-dark "${FRESH_DEMO[@]}" -HomelabLinks YES
+xcrun simctl ui "$dev" content_size accessibility-extra-large || true
+scene demo-links-xxl "${FRESH_DEMO[@]}" -HomelabLinks YES
+xcrun simctl ui "$dev" content_size large || true
+xcrun simctl ui "$dev" appearance light || true
 
 # App log for this run (Logger subsystem com.qantrex.homelab), from the main simulator
 xcrun simctl spawn "$udid" log show --start "$start_time" --predicate "subsystem == \"$BUNDLE_ID\"" \

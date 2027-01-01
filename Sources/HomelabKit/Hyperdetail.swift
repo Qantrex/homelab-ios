@@ -466,11 +466,12 @@ public enum Hyper {
         return Fact(.action, ["title": a.label, "fields": n > 0 ? Voice.count(n, "field") : ""], seed: a.name)
     }
 
-    /// The built-in Start tiles that are no server action: Scan (feature `documents`), Find (`search`), Deals (`deals`).
+    /// The built-in Start tiles that are no server action: Scan (feature `documents`), Find (`search`), Deals (`deals`),
+    /// Links (`services`).
     public enum BuiltInTile: String, CaseIterable, Sendable {
-        case scan, find, deals
-        public var label: String { switch self { case .scan: "Scan"; case .find: "Find"; case .deals: "Deals" } }
-        public var feature: String { switch self { case .scan: "documents"; case .find: "search"; case .deals: "deals" } }
+        case scan, find, deals, links
+        public var label: String { switch self { case .scan: "Scan"; case .find: "Find"; case .deals: "Deals"; case .links: "Links" } }
+        public var feature: String { switch self { case .scan: "documents"; case .find: "search"; case .deals: "deals"; case .links: "services" } }
     }
 
     /// Fields of a built-in Start tile: its name, the server feature behind it and what it holds (waiting items, deals to
@@ -498,6 +499,7 @@ public enum Hyper {
         var out = [HyperLine("name", s.name), HyperLine("url", s.url.absoluteString)]
         if let v = s.group { out.append(HyperLine("group", v)) }
         if let v = s.icon { out.append(HyperLine("icon", v)) }
+        if let v = s.runsOn { out.append(HyperLine("runs on", v)) }
         if let v = s.description { out.append(HyperLine("description", v)) }
         return out
     }

@@ -15,7 +15,7 @@ All paths are under `/api/v1/`. JSON in and out, UTF-8.
 | `POST /messages` | `{text}` (1–4000 chars); `voice: true` when it was said in a [live conversation](#live-conversation-voice-speech) | `{ok, id}` | Sending a chat message or slash command |
 | `POST /speech` | `{text}` (1–500 chars, plain text) | an audio file (WAV, MP3, M4A/AAC or FLAC) | Feature `speech`: the reply of a live conversation in the server's own voice |
 | `POST /button` | `{action: "<signed string>"}` | `{text}` | Approve / Always / Deny on a pending action |
-| `GET /services` | – | `{services: [{name, url, group, icon, description}]}` | The service launcher |
+| `GET /services` | – | `{services: [{name, url, group, icon, description, runs_on}]}` | The Links screen and Lab's launcher |
 | `GET /actions` | – | `{actions: [{name, label, icon, hint, destructive, arg, fields}]}` | Feature `run-actions`: the "Start" list on the Actions tab and its forms |
 | `POST /actions/<name>` | `{arg, payload}` | `{ok, text, running}` | Starting one of them, after the app's confirm step |
 | `POST /documents` | the raw PDF (`Content-Type: application/pdf`, headers `X-Homelab-Id`, `X-Homelab-Title`) | `202 {ok, id, text}` | Feature `documents`: the Scan tile and the share extension send PDFs to your document inbox (Paperless) |
@@ -322,11 +322,14 @@ non-list values are ignored (the field stays visible). The server still refuses 
 {"services": [{"name": "Grafana", "url": "https://grafana.example.ts.net", "group": "Monitoring", "icon": "chart.xyaxis.line"}]}
 ```
 
+`runs_on` (optional) names a machine that isn't always on, such as "PC". The phone then asks that link's own address
+(a HEAD request without your token) and says "PC is off" when nothing answers.
+
 ## What `/info` changes in the app
 
 | Field | Effect |
 |---|---|
-| `features` | Which tabs and sections show. No `actions` and no `run-actions` → no Actions tab; `run-actions` → the "Start" list on it; no `chat` → no Chat tab; no `services` → no launcher; `documents` → the Scan tile on the Actions tab (the tab shows for it alone); `deals` → the Deals tile on the Actions tab (it shows for deals alone), Today's "Deals to act on" and the link; `speech` → a live conversation in the chat is spoken in the server's voice (`POST /speech`), not the iPhone's; `search` → the "Find a movie or show" tile on the Actions tab (the tab shows for it alone) and the search link; `share` → the share extension sends links. Missing list = `status` + `hosts` only |
+| `features` | Which tabs and sections show. No `actions` and no `run-actions` → no Actions tab; `run-actions` → the "Start" list on it; no `chat` → no Chat tab; no `services` → no Links screen and no launcher; `documents` → the Scan tile on the Actions tab (the tab shows for it alone); `deals` → the Deals tile on the Actions tab (it shows for deals alone), Today's "Deals to act on" and the link; `speech` → a live conversation in the chat is spoken in the server's voice (`POST /speech`), not the iPhone's; `search` → the "Find a movie or show" tile on the Actions tab (the tab shows for it alone) and the search link; `share` → the share extension sends links. Missing list = `status` + `hosts` only |
 | `commands` | The chat's "/" menu (and the suggestions when the field starts with "/"). Each entry is `"/word"` or `{"command": "/word", "description": "one line"}`; without a description the app uses its own line for the agent's commands (`/pending`, `/last`, `/memory`, `/usage`, `/autonomy`, `/help`, …) or none. Only `/word` entries, at most 24 chars, no spaces, the first 8; descriptions are cut to 80 chars. Empty = no menu. Clearing the chat is the app's own (it hides the messages on the phone); no command is sent for it |
 | `standing_approvals` | `true`: the "Always" confirm says the action will run by itself from now on. `false`/missing: it says that is up to the server |
 | `auth` | Informational (`identity`, `token`, `none`); the app sends what its server setting says |

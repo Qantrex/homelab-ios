@@ -401,7 +401,7 @@ class Config:
         for s in raw.get("services") or []:
             if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not isinstance(s.get("url"), str):
                 raise ConfigError("every service needs name and url")
-            self.services.append({k: v for k, v in s.items() if k in ("name", "url", "group", "icon", "description")})
+            self.services.append({k: v for k, v in s.items() if k in ("name", "url", "group", "icon", "description", "runs_on")})
 
         self.pending_dir = _folder(raw.get("pending_dir"), "pending_dir")
         actions = raw.get("actions") or {}

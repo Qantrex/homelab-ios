@@ -345,8 +345,14 @@ public actor DemoBackend: CompanionAPI, HomeAssistantAPI {
     public func services() async throws -> [Service] {
         if scene == .minimal { throw APIError.notFound }   // a bare server: only /info and /state
         try await Task.sleep(for: delay)
-        return Fixtures.decode(ServiceList.self, "services.json")?.services ?? []
+        let list = Fixtures.decode(ServiceList.self, "services.json")?.services ?? []
+        // One more than the fixture servers answer: a link on a machine that isn't always on (`linkState`).
+        guard let pc = URL(string: "https://pc.example.ts.net:8443") else { return list }
+        return list + [Service(name: "3D viewer", url: pc, group: "PC", icon: "cube", runsOn: "PC")]
     }
+
+    /// No network in the demo: its one link with `runs_on` shows what a switched-off PC looks like.
+    public func linkState(_ url: URL) async -> LinkState? { .off }
 
     public func actions() async throws -> [ActionSpec] {
         if scene == .minimal { throw APIError.notFound }   // a bare server: only /info and /state

@@ -915,3 +915,8 @@ components:
         group: { type: string }
         icon: { type: string, description: SF Symbol name. }
         description: { type: string }
+        runs_on:
+          type: string
+          description: |
+            The machine behind the address when it isn't always on ("PC"). The app then asks the address itself (a HEAD
+            request without a token) and says so when it doesn't answer. Leave it out for a machine that always runs.

@@ -9,6 +9,9 @@ use needs a license from the author). Earlier versions were MIT and stay MIT.
 
 Highlights:
 
+- Links: a new screen with every web page your server lists (a Links tile on Actions, `homelab://links`), one panel per
+  group and a search field. The list is read again each time it opens, so a new link needs no new build. A link may say
+  which machine it runs on (`runs_on` in `GET /services`): when that machine is off, the row says so, in Lab too.
 - Fixed, actions: Today and Actions show the new state as soon as the server sends it, not only after its slow lists
   (up to 10 s each); a tap on the Actions widget that had to wait more than a minute for the server asks before it runs;
   an expired Approve button and a server's own 502 to 504 answer say what they are instead of blaming the public address. A full reset also clears the count of waiting shares.

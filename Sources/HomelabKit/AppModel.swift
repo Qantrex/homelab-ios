@@ -211,6 +211,8 @@ public struct ServerStatus: Sendable, Equatable {
 
     /// The server answers `/deals` with a list: the Deals screen, its Start tile and Today's card exist.
     public var hasDeals: Bool { deals != nil }
+    /// Whether the Links screen has something to show (feature `services`).
+    public var hasLinks: Bool { features.contains(.services) && !services.isEmpty }
 
     /// The server's /info, live or from the cache.
     public var knownInfo: ServerInfo? { info ?? snapshot?.info }
@@ -267,6 +269,10 @@ public final class AppModel {
     /// The Deals screen was asked for (`homelab://deals`, the ntfy push, the Today card). The Actions tab opens it once
     /// the server is known to answer `/deals`, and clears it.
     public private(set) var openDeals = false
+    /// The Links screen was asked for (`homelab://links`). The Actions tab opens it once the server's links are there.
+    public private(set) var openLinks = false
+    /// What the last check of the links with `runs_on` found, by `Service.id`; no entry = not asked or can't tell.
+    public private(set) var linkStates: [Service.ID: LinkState] = [:]
     /// The proposal a link named (`homelab://actions/pending/<id>`, the ntfy push of a proposal and its Open button).
     /// The Actions tab shows "To approve" first; this holds the id until the tab shows and the server's list has it.
     public private(set) var openProposal: String?
@@ -455,6 +461,28 @@ public final class AppModel {
         return false
     }
 
+    /// Asks for the Links screen (the link): the Actions tab opens it once the server's links are there.
+    public func showLinks() {
+        dropRequests()
+        request(.actions)
+        openLinks = true
+    }
+
+    /// Like `takeOpenDeals`: once, when the tab shows and no form is open. A server without links drops the request.
+    public func takeOpenLinks() -> Bool {
+        guard openLinks else { return false }
+        if selectedStatus.hasLinks {
+            guard tab == .actions, !formSheetOpen else { return false }
+            openLinks = false
+            return true
+        }
+        let status = selectedStatus
+        if selected == nil || status.servicesFetched != nil || (status.knownInfo != nil && !status.features.contains(.services)) {
+            openLinks = false
+        }
+        return false
+    }
+
     /// The Actions tab asks which proposal a link named (`openProposal`): once, when the tab shows and the server's
     /// list has it. A list that doesn't have it (already answered, expired) drops the request, so it doesn't linger.
     /// Nothing is approved by a link: the owner taps Approve in the app.
@@ -522,6 +550,7 @@ public final class AppModel {
         openScan = false
         openSearch = nil
         openDeals = false
+        openLinks = false
         openProposal = nil
     }
 
@@ -770,6 +799,34 @@ public final class AppModel {
     }
 
     /// Writes back only the deals of `s`: the status may have changed while the request was on its way.
+    /// The Links screen asks for the list when it opens and on a pull: a link changed on the server shows at once, not
+    /// after the poll's 10 minutes. Nil on success, else why not (the old list stays).
+    @discardableResult
+    public func reloadServices(on server: ServerConfig) async -> APIError? {
+        let asked = clock()
+        do {
+            let list = try await companion(for: server).services()
+            guard var current = status[server.id] else { return nil }
+            current.services = list
+            current.servicesFetched = asked
+            status[server.id] = current
+            return nil
+        } catch {
+            return APIError.from(error, host: server.host)
+        }
+    }
+
+    /// Asks every link of `server` whose machine isn't always on, all at once (6 s each at most).
+    public func checkLinks(on server: ServerConfig) async {
+        let links = (status[server.id]?.services ?? []).filter { $0.runsOn != nil }
+        guard !links.isEmpty else { return }
+        let api = companion(for: server)
+        await withTaskGroup(of: (Service.ID, LinkState?).self) { group in
+            for link in links { group.addTask { (link.id, await api.linkState(link.url)) } }
+            for await (id, state) in group where !Task.isCancelled { linkStates[id] = state }
+        }
+    }
+
     private func store(dealStatus s: ServerStatus, for server: ServerConfig) {
         guard var current = status[server.id] else { return }
         current.deals = s.deals
@@ -897,6 +954,10 @@ public final class AppModel {
         if let current = status[server.id], let newer = current.dealsFetched, newer > (s.dealsFetched ?? .distantPast) {
             s.deals = current.deals
             s.dealsFetched = newer
+        }
+        if let current = status[server.id], let newer = current.servicesFetched, newer > (s.servicesFetched ?? .distantPast) {
+            s.services = current.services   // the same for the Links screen
+            s.servicesFetched = newer
         }
         status[server.id] = s
         if save {
@@ -1182,6 +1243,7 @@ public final class AppModel {
             showDeals()
             openDealDetail = d == "detail"
         }
+        if args.links { showLinks() }
         if let h = args.host {
             openHost = h
             request(.lab)
@@ -1226,6 +1288,11 @@ public final class AppModel {
         // homelab://deals: the Deals screen on the Actions tab (the ntfy push for an "act now" deal opens it).
         if url.scheme == "homelab", url.host?.lowercased() == "deals" {
             showDeals()
+            return
+        }
+        // homelab://links: the Links screen on the Actions tab.
+        if url.scheme == "homelab", url.host?.lowercased() == "links" {
+            showLinks()
             return
         }
         guard let t = AppTab(url: url) else { return }
@@ -1278,6 +1345,8 @@ struct LaunchArguments {
     var host: String?
     /// `-HomelabDeals list|detail`: the Deals screen, with the first deal's detail for `detail` (screenshots).
     var deals: String?
+    /// `-HomelabLinks YES`: the Links screen (screenshots).
+    var links = false
     /// `-HomelabFirstRun YES` with `-HomelabDemo YES`: the first run's Found step over the demo servers (screenshots).
     var firstRun = false
     /// `-HomelabRules "deals=evenings,cards=18:00-22:00"`: show rules for Today's sections (`ShowRuleArgument`).
@@ -1312,6 +1381,7 @@ struct LaunchArguments {
         personality = value("HomelabPersonality").flatMap { Personality(rawValue: $0.lowercased()) }
         action = value("HomelabAction").flatMap { ActionSpec.isValidName($0) ? $0 : nil }
         deals = value("HomelabDeals").flatMap { ["list", "detail"].contains($0) ? $0 : nil }
+        links = yes("HomelabLinks")
         host = value("HomelabHost").flatMap { Self.isHostID($0) ? $0 : nil }
         firstRun = yes("HomelabFirstRun")
         rules = value("HomelabRules").flatMap(ShowRuleArgument.parse)

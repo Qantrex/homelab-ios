@@ -24,12 +24,15 @@ struct ActionsView: View {
     @State private var searching: SearchRequest?
     /// The Deals screen (feature `deals`): from the Deals tile, `homelab://deals` or Today's card.
     @State private var showingDeals = false
+    /// The Links screen (feature `services`): from the Links tile or `homelab://links`.
+    @State private var showingLinks = false
     @Environment(\.hyper) private var hyper
 
     /// Scan tile: only where the server takes documents.
     private var canScan: Bool { model.selected != nil && model.selectedStatus.features.contains(.documents) }
     private var canSearch: Bool { model.selected != nil && model.selectedStatus.features.contains(.search) }
     private var canDeals: Bool { model.selected != nil && model.selectedStatus.hasDeals }
+    private var canLinks: Bool { model.selected != nil && model.selectedStatus.hasLinks }
     private var pending: [PendingAction] { model.selectedStatus.snapshot?.state.pending ?? [] }
     private var startable: [ActionSpec] {
         model.selectedStatus.features.contains(.runActions) ? model.selectedStatus.actions.filter(\.startTile) : []
@@ -43,10 +46,10 @@ struct ActionsView: View {
     }
     private var approves: Bool { model.selectedStatus.features.contains(.actions) || startable.isEmpty }
     /// The Start section: tiles to start actions, or the Scan tile.
-    private var hasStart: Bool { !startTiles.isEmpty || canScan || canSearch || canDeals }
+    private var hasStart: Bool { !startTiles.isEmpty || canScan || canSearch || canDeals || canLinks }
     /// The built-in Start tiles that are showing (Hyperdetail notes them like the server's).
     private var builtInTiles: [Hyper.BuiltInTile] {
-        (canSearch ? [.find] : []) + (canDeals ? [.deals] : []) + (canScan ? [.scan] : [])
+        (canSearch ? [.find] : []) + (canDeals ? [.deals] : []) + (canLinks ? [.links] : []) + (canScan ? [.scan] : [])
     }
 
     /// "N waiting" and what was given up on, whenever there is something: not tied to the Start section, which
@@ -114,7 +117,8 @@ struct ActionsView: View {
                                       open: openTile, scan: { scanning = true },
                                       search: canSearch ? { searching = SearchRequest(query: "") } : nil,
                                       deals: canDeals ? { showingDeals = true } : nil,
-                                      dealsToAct: model.selectedStatus.deals?.freshAct(categories: model.settings.dealCategories).count ?? 0)
+                                      dealsToAct: model.selectedStatus.deals?.freshAct(categories: model.settings.dealCategories).count ?? 0,
+                                      links: canLinks ? { showingLinks = true } : nil)
                             if hyper != nil {
                                 ForEach(startTiles) { spec in
                                     VStack(alignment: .leading, spacing: 2) {
@@ -159,7 +163,7 @@ struct ActionsView: View {
             .overlay {
                 if model.selectedStatus.snapshot == nil && model.selectedStatus.error == nil {
                     ProgressView("Loading…")
-                } else if pending.isEmpty && startTiles.isEmpty && testTiles.isEmpty && !canScan && model.outboxCount == 0 && model.outboxDropped.isEmpty && !canSearch && !canDeals && model.selectedStatus.snapshot != nil
+                } else if pending.isEmpty && startTiles.isEmpty && testTiles.isEmpty && !canScan && model.outboxCount == 0 && model.outboxDropped.isEmpty && !canSearch && !canDeals && !canLinks && model.selectedStatus.snapshot != nil
                             && model.selectedStatus.error == nil {
                     Placeholder(title: "Nothing to approve", symbol: "checkmark.shield", message: nothingToApprove)
                 }
@@ -192,6 +196,9 @@ struct ActionsView: View {
             }
             .sheet(isPresented: $showingDeals, onDismiss: { openRequested() }) {
                 if let server = model.selected { DealsView(model: model, server: server) }
+            }
+            .sheet(isPresented: $showingLinks, onDismiss: { openRequested() }) {
+                if let server = model.selected { LinksView(model: model, server: server) }
             }
             .onChange(of: openable) { _, _ in openRequested() }
             .onAppear { openRequested() }
@@ -257,7 +264,7 @@ struct ActionsView: View {
     /// What decides whether a requested form (deep link, launch argument) can open: the request and the list.
     private var openable: String {
         let s = model.selectedStatus
-        return [model.openAction ?? "", model.openProposal ?? "", "\(model.openScan)", model.openSearch?.id.uuidString ?? "", "\(model.openDeals)", "\(model.selectedStatus.hasDeals)", model.tab.rawValue, startable.map(\.name).joined(separator: ","),
+        return [model.openAction ?? "", model.openProposal ?? "", "\(model.openScan)", model.openSearch?.id.uuidString ?? "", "\(model.openDeals)", "\(model.selectedStatus.hasDeals)", "\(model.openLinks)", "\(s.hasLinks)", "\(s.servicesFetched?.timeIntervalSince1970 ?? 0)", model.tab.rawValue, startable.map(\.name).joined(separator: ","),
                 "\(s.actionsFetched?.timeIntervalSince1970 ?? 0)", "\(s.knownInfo != nil)", "\(model.formSheetOpen)"]
             .joined(separator: "|")
     }
@@ -269,8 +276,13 @@ struct ActionsView: View {
         // homelab://actions/pending/<id>: "To approve" is the first section of this tab, so landing here shows the
         // proposal; the request only has to be cleared. Nothing is approved by a link.
         _ = model.takeOpenProposal()
+        guard !showingLinks else { return }   // closing it asks again
         if model.tab == .actions, formFor == nil, !scanning, searching == nil, !showingDeals, model.takeOpenDeals() {   // homelab://deals
             showingDeals = true
+            return
+        }
+        if model.tab == .actions, formFor == nil, !scanning, searching == nil, !showingDeals, model.takeOpenLinks() {   // homelab://links
+            showingLinks = true
             return
         }
         if model.tab == .actions, formFor == nil, !scanning, searching == nil, let request = model.takeOpenSearch() {   // homelab://search

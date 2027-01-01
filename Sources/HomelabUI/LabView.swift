@@ -261,9 +261,9 @@ struct LabView: View {
             case LabBlocks.services:
                 if !status.services.isEmpty {
                     if compact {
-                        foldedRow(LabCompact.servicesFold(status.services.count)) { ServicesSection(services: status.services) }
+                        foldedRow(LabCompact.servicesFold(status.services.count)) { ServicesSection(model: model) }
                     } else {
-                        ServicesSection(services: status.services)
+                        ServicesSection(model: model)
                     }
                 }
             default:
@@ -579,68 +579,4 @@ fileprivate func hostSpokenMetrics(_ host: Host, flags shownFlags: [String]) -> 
     }
     parts += shownFlags.map(Format.flag)
     return parts.joined(separator: ", ")
-}
-
-// MARK: - Services (cards: Cards.swift)
-
-struct ServicesSection: View {
-    let services: [Service]
-    @Environment(\.openURL) private var openURL
-    @Environment(\.hyper) private var hyper
-
-    var groups: [(String, [Service])] {
-        let byGroup = Dictionary(grouping: services) { $0.group ?? String(localized: "Services") }
-        var order: [String] = []
-        for s in services where !order.contains(s.group ?? String(localized: "Services")) {
-            order.append(s.group ?? String(localized: "Services"))
-        }
-        return order.map { ($0, byGroup[$0] ?? []) }
-    }
-
-    /// One panel; rows split by separators, a group's name as a small heading when there are several.
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.titleToPanel) {
-            SectionTitle(text: "Services")
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(groups.enumerated()), id: \.element.0) { gi, entry in
-                    if groups.count > 1 {
-                        Text(entry.0).font(.footnote).foregroundStyle(Palette.secondary)
-                            .padding(.horizontal, 16).padding(.top, gi == 0 ? 16 : 20).padding(.bottom, 4)
-                    }
-                    ForEach(Array(entry.1.enumerated()), id: \.element.id) { si, s in
-                        if si > 0 { Divider().padding(.leading, 16) }
-                        serviceRow(s)
-                        if hyper != nil {
-                            HyperNote(lines: Hyper.service(s), fact: Hyper.Fact(.row, ["title": s.name, "value": s.group ?? ""], seed: s.id))
-                                .padding(.horizontal, 16).padding(.bottom, 8)
-                        }
-                    }
-                }
-                if groups.count > 1 { Color.clear.frame(height: 4) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-    }
-
-    private func serviceRow(_ s: Service) -> some View {
-        Button {
-            openURL(s.url)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: Symbols.safe(s.icon, fallback: "globe"))
-                    .foregroundStyle(Palette.secondary).frame(width: 24).accessibilityHidden(true)
-                Text(s.name).font(Typo.body).foregroundStyle(Palette.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.tertiary).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text(s.url.host ?? ""))
-    }
 }

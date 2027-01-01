@@ -112,6 +112,8 @@ Not the owner's install path since 2026-11-07 (docs/INSTALL-FROM-LINUX.md); run 
 | O12e | Pause blocking | Ad blocking card → "Pause 5 min" → "Pause 5 min Blocking?" confirm → the value reads "paused · 5 min" in gold with a "Resume" button (demo) | | |
 | O12f | Game server card (not release-blocking) | A server with a `gameserver` source or an agent card for a game server: the card shows in Lab with its state and players (on Today while someone plays). Its Start action ("Wake <game>") starts a sleeping server; the card shows it online afterwards | | |
 | O13 | Services | Service buttons are grouped and open the right page in Safari | | |
+| O13b | Links | Actions → Links: every group as its own panel, the search field narrows the list, a tap opens Safari. `homelab://links` from Notes opens it too. A link added on the server shows the next time the screen opens | | |
+| O13c | Links, PC off | With the PC off, its links say "PC is off" after a few seconds; switch it on, come back to the app: the note goes | | |
 | O14 | Pull to refresh | Pull down: spinner, then "checked just now" | | |
 | O15 | Offline banner with age | Tailscale off, wait 10+ min, open the app: orange banner with "Showing data from … ago", old data still visible | | |
 | O16 | Actions shortcut | "N actions are waiting for you" jumps to the Actions tab | | |

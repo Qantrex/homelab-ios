@@ -695,21 +695,27 @@ public struct Service: Codable, Sendable, Equatable, Identifiable, Hashable {
     public var group: String?
     public var icon: String?
     public var description: String?
+    /// The machine behind the address when it isn't always on ("PC"): the app then asks the address and says so when
+    /// the machine is off (`LinkState`). Nil = always there.
+    public var runsOn: String?
 
     public var id: String { url.absoluteString + "|" + name }
 
-    public init(name: String, url: URL, group: String? = nil, icon: String? = nil, description: String? = nil) {
+    public init(name: String, url: URL, group: String? = nil, icon: String? = nil, description: String? = nil,
+                runsOn: String? = nil) {
         self.name = name; self.url = url; self.group = group; self.icon = icon; self.description = description
+        self.runsOn = runsOn
     }
 
-    enum CodingKeys: String, CodingKey { case name, url, group, icon, description }
+    enum CodingKeys: String, CodingKey { case name, url, group, icon, description, runsOn = "runs_on" }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let name = c.text(.name), let url = c.text(.url).flatMap(URLPolicy.webURL) else {
             throw DecodingError.keyNotFound(CodingKeys.url, .init(codingPath: c.codingPath, debugDescription: "no name/url"))
         }
-        self.init(name: name, url: url, group: c.text(.group), icon: c.text(.icon), description: c.text(.description))
+        self.init(name: name, url: url, group: c.text(.group), icon: c.text(.icon), description: c.text(.description),
+                  runsOn: c.text(.runsOn))
     }
 }
 

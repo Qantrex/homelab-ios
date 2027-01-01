@@ -265,13 +265,16 @@ struct StartGrid: View {
     /// now" deals (a gold dot and its words under the label), 0 = none.
     var deals: (() -> Void)?
     var dealsToAct = 0
+    /// Feature `services`: a tile that opens the Links screen; nil = no tile.
+    var links: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// A tile: an action (its index in `actions`), the Search tile or the Scan tile.
-    private enum Tile: Hashable { case action(Int), search, deals, scan }
+    /// A tile: an action (its index in `actions`) or a built-in one.
+    private enum Tile: Hashable { case action(Int), search, deals, links, scan }
 
     private var tiles: [Tile] {
         actions.indices.map(Tile.action) + (search == nil ? [] : [.search]) + (deals == nil ? [] : [.deals])
+            + (links == nil ? [] : [.links])
             + (scanWaiting == nil ? [] : [.scan])
     }
 
@@ -325,6 +328,13 @@ struct StartGrid: View {
             .accessibilityLabel(Text("Deals"))
             .accessibilityValue(dealsToAct > 0 ? Text("\(dealsToAct) to act on") : Text(""))
             .accessibilityHint(Text("Used-market ads far below their value, with the server's verdict."))
+        case .links:
+            Button { links?() } label: {
+                StartTile(icon: "square.grid.2x2", label: Text("Links"))
+            }
+            .buttonStyle(.press)
+            .accessibilityLabel(Text("Links"))
+            .accessibilityHint(Text("Opens the web pages of your services."))
         case .scan:
             let waiting = scanWaiting ?? 0
             Button(action: scan) {
