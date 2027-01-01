@@ -1,4 +1,4 @@
-sim-smoke: 37 screenshots ok, 0 failed, 0 crash reports
+sim-smoke: 40 screenshots ok, 0 failed, 0 crash reports
 main simulator:  iPhone 17 Pro
 small simulator: iPhone 17e
 core shots (01-05 demo light): ok
@@ -39,3 +39,6 @@ core shots (01-05 demo light): ok
   ok:     35-first-run-found-xxl
   ok:     36-demo-rule-hidden
   ok:     37-demo-rule-shown
+  ok:     38-demo-links-light
+  ok:     39-demo-links-dark
+  ok:     40-demo-links-xxl
