@@ -56,6 +56,21 @@ SideStore then says "This action cannot be completed at this time. (-80045)". Wh
    work). Without the VPN the sign-in ends with "could not determine this device's UDID".
 6. Confirm the code on a trusted Apple device (it may say "MacBook Pro": that's how SideStore signs in).
 
+## Sign-in errors -29004, -20970 and 503
+
+As read on 2027-01-01 in the SideStore and iloader issues; not tested with Homelab yet. Apple changed what it accepts
+twice in two weeks, so look at SideStore's newest issues first. Few tries are better than many: a user of another
+signing tool found their account locked after repeated refused sign-ins (the cause is not proven).
+
+| Error | Cause | What to do in SideStore → Settings → User Customizations → Anisette Client Configuration |
+|---|---|---|
+| -29004 "possible environment mismatch" | Since about 2026-12-20 Apple refuses a device without a serial number | Serial Number `C02000010000` → **Save Overrides**, then User Customizations → **Reset adi.pb** with "Keep header customizations" ticked, then sign in |
+| -20970 "account information was entered incorrectly" | Since 2027-01-01 Apple refuses the serial number of the first fixes (`C02000000000`). Your password is most likely fine | The same, with the number above |
+| 503 | Since 2026-11-20 Apple refuses client info with `macOS;` | It must say `Mac OS X;` |
+
+To install SideStore itself from a computer, use [iloader](https://github.com/nab138/iloader) 2.4.9 or newer: it has the
+fix. On iOS 26.4 and newer pick "SideStore (Nightly)".
+
 ## 3. The 7-day refresh
 
 Apps signed with a free Apple ID stop opening after 7 days. SideStore refreshes them in the background over Wi-Fi.

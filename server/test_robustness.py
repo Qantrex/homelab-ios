@@ -113,6 +113,7 @@ class OddFiles(ServerFiles, unittest.TestCase):
 class LiveCheckSecrets(ServerFiles, unittest.TestCase):
     """scripts/check-live-api finds keys in an answer, and doesn't take a shop's link for one."""
 
+    @unittest.skipUnless(shutil.which("bash"), "check-live-api is a bash script, the Bridge image has no bash")
     def test_a_product_name_is_no_key(self):
         links = {"shop": "sk-hynix-16-gb-ddr4-sodimm-3200", "long": "sk-computerzubehoerpaket-gebraucht",
                  "ant": "sk-ant-api03-" + "aB3_x-" * 12, "plain": "sk-" + "0z1y2x3w" * 4, "proj": "sk-proj-Ab1" + "Zz9y" * 8,
