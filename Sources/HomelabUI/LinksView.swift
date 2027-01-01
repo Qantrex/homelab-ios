@@ -111,11 +111,13 @@ private struct LinkRows: View {
     let model: AppModel
     @Environment(\.openURL) private var openURL
     @Environment(\.hyper) private var hyper
+    /// Grows with the text, or the symbols run into the names at the accessibility sizes.
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 24
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(links.enumerated()), id: \.element.id) { i, link in
-                if i > 0 { Divider().overlay(Palette.line).padding(.leading, 52) }
+                if i > 0 { Divider().overlay(Palette.line).padding(.leading, symbolWidth + 28) }
                 row(link)
                 if hyper != nil {
                     HyperNote(lines: Hyper.service(link), fact: Hyper.Fact(.row, ["title": link.name, "value": link.group ?? ""], seed: link.id))
@@ -140,7 +142,7 @@ private struct LinkRows: View {
             HStack(spacing: 12) {
                 Image(systemName: Symbols.safe(link.icon, fallback: "globe"))
                     .foregroundStyle(note == nil ? Palette.secondary : Palette.tertiary)
-                    .frame(width: 24).accessibilityHidden(true)
+                    .frame(width: symbolWidth).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: link.name).font(Typo.body)
                         .foregroundStyle(note == nil ? Palette.text : Palette.secondary)
