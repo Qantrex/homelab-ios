@@ -65,11 +65,12 @@ signing tool found their account locked after repeated refused sign-ins (the cau
 | Error | Cause | What to do in SideStore → Settings → User Customizations → Anisette Client Configuration |
 |---|---|---|
 | -29004 "possible environment mismatch" | Since about 2026-12-20 Apple refuses a device without a serial number | Serial Number `C02000010000` → **Save Overrides**, then User Customizations → **Reset adi.pb** with "Keep header customizations" ticked, then sign in |
-| -20970 "account information was entered incorrectly" | Since 2027-01-01 Apple refuses the serial number of the first fixes (`C02000000000`). Your password is most likely fine | The same, with the number above |
+| -20970 "account information was entered incorrectly" | Since 2027-01-01 Apple refuses the serial number of the first fixes (`C02000000000`). Your password is most likely fine | The same, with the number above. **Save as Overrides** (Remote Server Sync) can overwrite it, so set it last |
 | 503 | Since 2026-11-20 Apple refuses client info with `macOS;` | It must say `Mac OS X;` |
 
 To install SideStore itself from a computer, use [iloader](https://github.com/nab138/iloader) 2.4.9 or newer: it has the
-fix. On iOS 26.4 and newer pick "SideStore (Nightly)".
+fix. On iOS 26.4 and newer SideStore's [error page](https://docs.sidestore.io/docs/troubleshooting/error-codes) (error 27)
+says to use the Nightly.
 
 ## 3. The 7-day refresh
 

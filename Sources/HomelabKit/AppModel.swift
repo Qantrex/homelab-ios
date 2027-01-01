@@ -352,6 +352,7 @@ public final class AppModel {
         settings = storage.read(AppSettings.self, AppSettings.fileName) ?? AppSettings()
         for s in servers.servers where s.speaksCompanionAPI {
             status[s.id] = ServerStatus(snapshot: storage.read(Snapshot.self, Snapshot.fileName(s.id)))
+            status[s.id]?.services = storage.read([Service].self, LinkList.fileName(s.id)) ?? []
         }
         apply(args)
         locked = settings.faceIDLock
@@ -611,6 +612,7 @@ public final class AppModel {
         if old == nil || !sameTarget || old?.auth != server.auth {
             // Different server now: its old data, features and services don't apply.
             storage.remove(Snapshot.fileName(server.id))
+            storage.remove(LinkList.fileName(server.id))
             status[server.id] = server.speaksCompanionAPI ? ServerStatus() : nil
             restarted[server.id] = nil
             removeImages(server.id)   // the old server's pictures aren't this one's
@@ -635,6 +637,7 @@ public final class AppModel {
         try? tokens.setToken(nil, for: id)
         tokens.clearPublicSecrets(for: id)
         storage.remove(Snapshot.fileName(id))
+        storage.remove(LinkList.fileName(id))
         servers.remove(id)
         status[id] = nil
         restarted[id] = nil
@@ -798,7 +801,6 @@ public final class AppModel {
         }
     }
 
-    /// Writes back only the deals of `s`: the status may have changed while the request was on its way.
     /// The Links screen asks for the list when it opens and on a pull: a link changed on the server shows at once, not
     /// after the poll's 10 minutes. Nil on success, else why not (the old list stays).
     @discardableResult
@@ -806,7 +808,11 @@ public final class AppModel {
         let asked = clock()
         do {
             let list = try await companion(for: server).services()
-            guard var current = status[server.id] else { return nil }
+            // Edited while we waited: this list may be another server's.
+            guard var current = status[server.id],
+                  servers.servers.contains(where: { $0.id == server.id && $0.isSameTarget(as: server) && $0.auth == server.auth })
+            else { return nil }
+            keepLinks(list, was: current.services, for: server.id)
             current.services = list
             current.servicesFetched = asked
             status[server.id] = current
@@ -814,6 +820,11 @@ public final class AppModel {
         } catch {
             return APIError.from(error, host: server.host)
         }
+    }
+
+    /// Keeps the list on the phone: the links to other people's pages are useful while the server is out of reach.
+    private func keepLinks(_ list: [Service], was: [Service], for id: UUID) {
+        if list != was { try? storage.write(list, LinkList.fileName(id)) }
     }
 
     /// Asks every link of `server` whose machine isn't always on, all at once (6 s each at most).
@@ -827,6 +838,7 @@ public final class AppModel {
         }
     }
 
+    /// Writes back only the deals of `s`: the status may have changed while the request was on its way.
     private func store(dealStatus s: ServerStatus, for server: ServerConfig) {
         guard var current = status[server.id] else { return }
         current.deals = s.deals
@@ -959,6 +971,7 @@ public final class AppModel {
             s.services = current.services   // the same for the Links screen
             s.servicesFetched = newer
         }
+        keepLinks(s.services, was: status[server.id]?.services ?? [], for: server.id)
         status[server.id] = s
         if save {
             if let snapshot { try? storage.write(snapshot, Snapshot.fileName(server.id)) }

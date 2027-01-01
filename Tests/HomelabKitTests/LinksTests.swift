@@ -60,7 +60,7 @@ final class LinksServer: @unchecked Sendable {
         #expect(LinkState(status: 200) == .answers && LinkState(status: 401) == .answers && LinkState(status: 500) == .answers)
         #expect(LinkState(status: 502) == .notRunning && LinkState(status: 504) == .notRunning)
         #expect(LinkState(failure: URLError(.timedOut)) == .off && LinkState(failure: URLError(.cannotFindHost)) == .off)
-        #expect(LinkState(failure: URLError(.notConnectedToInternet)) == nil && LinkState(failure: URLError(.cancelled)) == nil)
+        #expect(LinkState(failure: URLError(.notConnectedToInternet)) == nil && LinkState(failure: URLError(.networkConnectionLost)) == nil)
         #expect(LinkState.off.note(machine: "PC", serverAnswers: true) == "PC is off")
         #expect(LinkState.off.note(machine: "PC", serverAnswers: false) == "PC is not reachable")
         #expect(LinkState.notRunning.note(machine: "PC", serverAnswers: true) == "Not running")
@@ -101,6 +101,20 @@ final class LinksServer: @unchecked Sendable {
         server.status = 500
         #expect(await m.reloadServices(on: lab) != nil)
         #expect(m.selectedStatus.services.map(\.name) == ["New"])     // the list stays
+    }
+    @Test func theLinksAreThereAfterAStartWithoutTheServer() async throws {
+        let server = LinksServer()
+        let storage = Storage(directory: temporaryDirectory()), tokens = MemoryTokenStore()
+        let m = AppModel(storage: storage, tokens: tokens, transport: server.transport, arguments: [])
+        try m.save(ServerConfig(name: "lab", kind: .companion, baseURL: labURL, auth: .identity), token: nil)
+        await m.refresh()
+        let known = m.selectedStatus.services
+        #expect(known.count == 2)
+        let again = AppModel(storage: storage, tokens: tokens, transport: server.transport, arguments: [])
+        #expect(again.selectedStatus.hasLinks && again.selectedStatus.services == known)
+        again.remove(try #require(again.selected).id)
+        let file = storage.url(LinkList.fileName(try #require(m.selected).id)).path
+        #expect(!FileManager.default.fileExists(atPath: file))
     }
 
     @Test func theLinkOpensTheScreenOnce() async throws {

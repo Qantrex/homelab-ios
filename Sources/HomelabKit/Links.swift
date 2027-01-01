@@ -15,11 +15,12 @@ public enum LinkState: Sendable, Equatable {
     /// Any answer counts, a login page (401) or a 404 too: the page is there. A proxy's 502 to 504 means it isn't.
     public init(status: Int) { self = (502...504).contains(status) ? .notRunning : .answers }
 
-    /// Nil when the failure says nothing about the machine (no network on the iPhone, a certificate, a blocked load).
+    /// Nil when the failure says nothing about the machine (no network on the iPhone, a
+    /// connection cut while the app went to the background, a certificate, a blocked load).
     public init?(failure: any Error) {
         guard let e = failure as? URLError else { return nil }
         switch e.code {
-        case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .networkConnectionLost: self = .off
+        case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed: self = .off
         default: return nil
         }
     }
@@ -36,6 +37,9 @@ public enum LinkState: Sendable, Equatable {
 }
 
 public enum LinkList {
+    /// The last list per server, for a start while the server is out of reach.
+    static func fileName(_ id: UUID) -> String { "services-\(id.uuidString).json" }
+
     public struct Group: Equatable, Sendable, Identifiable {
         public let name: String
         public let links: [Service]

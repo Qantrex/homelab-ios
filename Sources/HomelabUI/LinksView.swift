@@ -25,7 +25,7 @@ struct LinksView: View {
                     }
                     ForEach(groups) { group in
                         VStack(alignment: .leading, spacing: Space.titleToPanel) {
-                            SectionTitle(text: LocalizedStringKey(group.name))
+                            SectionTitle(text: "\(group.name)")   // interpolated: the server's text is no key and no Markdown
                             LinkRows(links: group.links, model: model)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .rowsPanel()
@@ -71,6 +71,12 @@ struct LinksView: View {
     }
 }
 
+/// What makes Lab ask its links again.
+private struct Check: Equatable {
+    let services: [Service]
+    let state: Date?
+}
+
 /// Lab's Services block: the same rows in one panel, a group's name as a small heading when there are several.
 struct ServicesSection: View {
     let model: AppModel
@@ -92,7 +98,8 @@ struct ServicesSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .task(id: model.selectedStatus.services) {
+        // With every new state, so "PC is off" is never older than the rest of Lab.
+        .task(id: Check(services: model.selectedStatus.services, state: model.selectedStatus.snapshot?.fetched)) {
             if let server = model.selected { await model.checkLinks(on: server) }
         }
     }
